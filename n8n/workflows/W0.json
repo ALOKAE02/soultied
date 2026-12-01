@@ -1,0 +1,1166 @@
+{
+ "name": "W0 Event intake",
+ "nodes": [
+  {
+   "id": "n2l-9tqq7tvn",
+   "name": "Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "soultied/events",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "http://localhost:5173,https://alokae02.github.io"
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "UZvMih11a4R8FFgc",
+     "name": "Soultied secret"
+    }
+   },
+   "webhookId": "67a41066-7cb2-4a01-803e-35d8761aad16"
+  },
+  {
+   "id": "n2m-p63etkrx",
+   "name": "Validate",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W0 · node \"Validate\"  (Code node, Mode: Run Once for Each Item)\n// Input: the Webhook node output. Output: a clean event + dedupe_key, or valid:false with reasons.\nconst EVENTS = ['signed_up', 'place_created', 'invite_shared', 'partner_joined', 'letter_opened',\n  'movie_night_started', 'limit_reached', 'plus_started', 'went_quiet'];\nconst REQUIRED = ['event', 'at', 'place_id', 'user_id', 'country', 'timezone', 'source', 'channel', 'consent'];\nconst COUNTRY_TZ = { IN: 'Asia/Kolkata', CA: 'America/Toronto', US: 'America/New_York', GB: 'Europe/London',\n  AU: 'Australia/Sydney', DE: 'Europe/Berlin', IE: 'Europe/Dublin', NL: 'Europe/Amsterdam', AE: 'Asia/Dubai',\n  SG: 'Asia/Singapore', NZ: 'Pacific/Auckland', FR: 'Europe/Paris' };\n\nconst b = $json.body || {};\nconst errors = [];\nfor (const k of REQUIRED) if (!(k in b)) errors.push(`missing ${k}`);\nif (b.event && !EVENTS.includes(b.event)) errors.push(`unknown event ${b.event}`);\nif (b.at && isNaN(Date.parse(b.at))) errors.push('at is not ISO time');\n\n// fill gaps: a missing or invalid time zone falls back to the country's main zone\nlet tz = b.timezone || '';\nlet tz_flag = false;\ntry { if (!tz) throw 0; new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(); }\ncatch { tz = COUNTRY_TZ[b.country] || 'Asia/Kolkata'; tz_flag = true; }\n\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\nreturn {\n  json: {\n    valid: errors.length === 0,\n    errors,\n    event: b.event,\n    at: b.at ? new Date(b.at).toISOString() : null,\n    place_id: b.place_id,\n    user_id: b.user_id,\n    country: b.country || '',\n    timezone: tz,\n    tz_flag,\n    source: b.source || 'direct',\n    channel: b.channel || 'web',\n    consent_email: toBool(b.consent?.email),\n    consent_push: toBool(b.consent?.push),\n    props: b.props || {},\n    // there is no event id in the schema, and letter_opened repeats daily, so key on place + event + time\n    dedupe_key: `${b.place_id}|${b.event}|${b.at}`,\n    raw_json: JSON.stringify(b),\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n2o-pn29yp4m",
+   "name": "Valid?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n2n-hrk1kcyd",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n2p-n7g6321f",
+   "name": "Respond Invalid",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    720,
+    180
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: false, errors: $json.errors }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   }
+  },
+  {
+   "id": "n2q-77kvuzi3",
+   "name": "Find duplicate",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "events_log"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "dedupe_key",
+       "lookupValue": "={{ $json.dedupe_key }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n2s-e10lacwi",
+   "name": "New?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n2r-56f51aap",
+       "leftValue": "={{ $json.dedupe_key }}",
+       "rightValue": "",
+       "operator": {
+        "type": "string",
+        "operation": "empty",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n2t-bo8fa7mv",
+   "name": "Respond duplicate",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    1200,
+    180
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "{\"ok\": true, \"duplicate\": true}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "n2u-dow7cavw",
+   "name": "Log event",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "events_log"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "dedupe_key": "={{ $('Validate').item.json.dedupe_key }}",
+      "event": "={{ $('Validate').item.json.event }}",
+      "at": "={{ $('Validate').item.json.at }}",
+      "place_id": "={{ $('Validate').item.json.place_id }}",
+      "user_id": "={{ $('Validate').item.json.user_id }}",
+      "raw_json": "={{ $('Validate').item.json.raw_json }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "dedupe_key",
+       "displayName": "dedupe_key",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "event",
+       "displayName": "event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "user_id",
+       "displayName": "user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "raw_json",
+       "displayName": "raw_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n2v-6sdelvkp",
+   "name": "Get place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $('Validate').item.json.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n2w-163n0d3p",
+   "name": "Merge state",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W0 · node \"Merge state\"  (Code node, Mode: Run Once for Each Item)\n// Input $json = the existing `places` row from \"Get place\" (or {} for a new place).\n// Reads the event from the \"Validate\" node. Output = the full new `places` row to upsert.\n// Settings: CLOCK_SPEED (1 = real time; 720 = 6 h passes in 30 s for the video).\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst ev = $('Validate').item.json;\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\nconst H = 3600e3 / SPEED; // one \"hour\" on the demo clock\nconst old = $json && $json.place_id ? $json : {};\nconst row = { ...old };\ndelete row.row_number; // Google Sheets adds this when reading; it is not a column\nconst flags = (() => { try { return JSON.parse(old.offer_flags || '{}'); } catch { return {}; } })();\nconst num = v => Number(v || 0);\nconst t = Date.parse(ev.at);\n\n// new place: stable A/B cohort from a hash of place_id (A = curiosity invite, B = offer-led invite)\nif (!old.place_id) {\n  let h = 0; for (const c of ev.place_id) h = (h * 31 + c.charCodeAt(0)) >>> 0;\n  Object.assign(row, { place_id: ev.place_id, status: 'created', source: ev.source, channel: ev.channel,\n    ref: ev.props.ref || '', cohort: h % 2 ? 'B' : 'A', nudges_sent: 0, limit_hits: 0, created_at: ev.at });\n}\n\n// who sent it\nconst role = ev.event === 'partner_joined' || ev.user_id === old.partner_user_id || ev.props.role === 'partner' ? 'partner' : 'builder';\nconst p = role === 'partner' ? 'partner_' : 'builder_';\nrow[p + 'user_id'] = ev.user_id;\nif (ev.props.name) row[p + 'name'] = ev.props.name;\nif (ev.props.email) row[p + 'email'] = ev.props.email;\nif (ev.country) row[p + 'country'] = ev.country;\nrow[p + 'tz'] = ev.timezone;\nif (ev.props.device) row[p + 'device'] = ev.props.device;\nif (ev.props.phone) row[p + 'phone'] = \"'\" + ev.props.phone; // leading apostrophe keeps the + (Sheets would read it as a number)\nif ('telegram_ok' in ev.props) row[p + 'telegram_ok'] = !!ev.props.telegram_ok;\nif (role === 'builder') { row.consent_email = ev.consent_email; row.consent_push = ev.consent_push; }\nelse { row.partner_consent_email = ev.consent_email; row.partner_consent_push = ev.consent_push; }\nif (ev.tz_flag) row.tz_flag = true;\n\n// S3 seat-risk score: a tiny logistic model (weights trained on mock data; shows the mechanism, not accuracy)\nfunction risk(r, hoursSinceInvite = 0) {\n  const W = { bias: -0.3, producthunt: 0.9, search: 0.4, instagram: 0.3, reddit: 0, direct: -0.4, invite: -0.6, referral: -0.5,\n    phone: 0.25, laptop: -0.3, crossCountry: 0.45, perHour: 0.02, letterToday: -0.5 };\n  let z = W.bias + (W[r.source] ?? 0.2) + (W[r.builder_device] ?? 0);\n  z += r.partner_country && r.partner_country !== r.builder_country ? W.crossCountry : 0.2; // unknown partner country: mild\n  z += W.perHour * Math.min(hoursSinceInvite, 72);\n  if (r.builder_letter_at && Date.now() - Date.parse(r.builder_letter_at) < 24 * 3600e3) z += W.letterToday;\n  return Math.round(1000 / (1 + Math.exp(-z))) / 1000;\n}\n\nswitch (ev.event) {\n  case 'place_created':\n    row.created_at = row.created_at || ev.at;\n    if (ev.props.partner_name) row.partner_name = ev.props.partner_name;\n    if (ev.props.line) row.builder_line = ev.props.line;\n    row.risk_score = risk(row);\n    break;\n  case 'invite_shared':\n    if (!old.invite_shared_at) {\n      row.invite_shared_at = ev.at;\n      row.gift_deadline = new Date(t + 48 * H).toISOString();\n      if (!row.partner_joined_at) {\n        row.status = 'invite_shared';\n        row.next_action = 'nudge_1';\n        row.next_action_at = new Date(t + 6 * H).toISOString();\n      }\n      row.risk_score = risk(row);\n    }\n    break;\n  case 'partner_joined':\n    if (!old.partner_joined_at) {\n      row.partner_joined_at = ev.at;\n      if (row.invite_shared_at) row.hours_to_seat = Math.round((t - Date.parse(row.invite_shared_at)) / H * 100) / 100;\n      row.status = 'seated';\n      row.next_action = ''; row.next_action_at = ''; // cancels every remaining seat nudge\n      if (row.hours_to_seat !== undefined && row.hours_to_seat <= 48 && !flags.trial_issued) flags.trial_pending = true;\n      flags.welcome_due = true;\n    }\n    break;\n  case 'letter_opened': {\n    row[p + 'letter_at'] = ev.at;\n    const a = Date.parse(row.builder_letter_at || 0), b = Date.parse(row.partner_letter_at || 0);\n    if (a && b && Math.abs(a - b) <= 3 * 24 * H) {\n      row.last_letter_both_at = ev.at;\n      if (row.status === 'seated') row.status = 'first_week';\n      const days = (t - Date.parse(row.partner_joined_at || ev.at)) / (24 * H);\n      if (row.status === 'first_week' && days >= 7 && days <= 14) row.status = 'habit';\n      if (row.status === 'quiet') row.status = 'won_back';\n    }\n    break;\n  }\n  case 'movie_night_started': {\n    const m = ev.at.slice(0, 7);\n    row.movie_nights_month = row.movie_month === m ? num(row.movie_nights_month) + 1 : 1;\n    row.movie_month = m;\n    if (ev.props.movie_nights_month) row.movie_nights_month = ev.props.movie_nights_month;\n    break;\n  }\n  case 'limit_reached':\n    row.limit_hits = num(row.limit_hits) + 1;\n    break;\n  case 'plus_started':\n    row.plus_status = 'plus';\n    row.status = 'plus';\n    break;\n  case 'went_quiet':\n    if (!['plus', 'lost'].includes(row.status)) row.status = 'quiet';\n    break;\n}\n\nrow.offer_flags = JSON.stringify(flags);\nrow.last_event = ev.event;\nrow.last_event_at = ev.at;\nrow.updated_at = new Date().toISOString();\nreturn { json: row };\n"
+   }
+  },
+  {
+   "id": "n2x-bux2iums",
+   "name": "Save place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "operation": "appendOrUpdate",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "place_id"
+     ],
+     "schema": [
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "ref",
+       "displayName": "ref",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "cohort",
+       "displayName": "cohort",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "risk_score",
+       "displayName": "risk_score",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_user_id",
+       "displayName": "builder_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_name",
+       "displayName": "builder_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_email",
+       "displayName": "builder_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_country",
+       "displayName": "builder_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tz",
+       "displayName": "builder_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_device",
+       "displayName": "builder_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_line",
+       "displayName": "builder_line",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_email",
+       "displayName": "consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_push",
+       "displayName": "consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_name",
+       "displayName": "partner_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_user_id",
+       "displayName": "partner_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_email",
+       "displayName": "partner_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_country",
+       "displayName": "partner_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tz",
+       "displayName": "partner_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_device",
+       "displayName": "partner_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_email",
+       "displayName": "partner_consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_push",
+       "displayName": "partner_consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "created_at",
+       "displayName": "created_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "invite_shared_at",
+       "displayName": "invite_shared_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "gift_deadline",
+       "displayName": "gift_deadline",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_joined_at",
+       "displayName": "partner_joined_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "hours_to_seat",
+       "displayName": "hours_to_seat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_at",
+       "displayName": "builder_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_at",
+       "displayName": "partner_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_letter_both_at",
+       "displayName": "last_letter_both_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_nights_month",
+       "displayName": "movie_nights_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_month",
+       "displayName": "movie_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "limit_hits",
+       "displayName": "limit_hits",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "plus_status",
+       "displayName": "plus_status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "trial_until",
+       "displayName": "trial_until",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "offer_flags",
+       "displayName": "offer_flags",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nudges_sent",
+       "displayName": "nudges_sent",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action",
+       "displayName": "next_action",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action_at",
+       "displayName": "next_action_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "tz_flag",
+       "displayName": "tz_flag",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event",
+       "displayName": "last_event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event_at",
+       "displayName": "last_event_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "updated_at",
+       "displayName": "updated_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_phone",
+       "displayName": "builder_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_telegram_ok",
+       "displayName": "builder_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tg_chat",
+       "displayName": "builder_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_phone",
+       "displayName": "partner_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_telegram_ok",
+       "displayName": "partner_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tg_chat",
+       "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n2y-qptspgsy",
+   "name": "Respond OK",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, duplicate: false, status: $('Merge state').item.json.status }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "n2z-bdzfmp2q",
+   "name": "Route payload",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const ev = $('Validate').item.json;\nif (![\"place_created\",\"partner_joined\",\"letter_opened\",\"limit_reached\",\"went_quiet\"].includes(ev.event)) return [];\nreturn [{ json: { event: ev, place: $('Merge state').item.json } }];"
+   }
+  },
+  {
+   "id": "n30-f7ny8lk5",
+   "name": "Route",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    2640,
+    0
+   ],
+   "parameters": {
+    "mode": "expression",
+    "numberOutputs": 6,
+    "output": "={{ (i => i < 0 ? 5 : i)([\"place_created\",\"partner_joined\",\"letter_opened\",\"limit_reached\",\"went_quiet\"].indexOf($json.event.event)) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "n31-6e3trlmn",
+   "name": "W4 Invite composer",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    -360
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W4__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  },
+  {
+   "id": "n32-g86b57oa",
+   "name": "W6 Welcome",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    -180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W6__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  },
+  {
+   "id": "n33-cgjd8umh",
+   "name": "W6b Trial switch-on",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    0
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W6B__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  },
+  {
+   "id": "n34-k54anmi2",
+   "name": "W9 Limit offer",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W9__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  },
+  {
+   "id": "n35-q4eyx2pl",
+   "name": "W12 Win-back",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2880,
+    360
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W12__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Validate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Validate": {
+   "main": [
+    [
+     {
+      "node": "Valid?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Valid?": {
+   "main": [
+    [
+     {
+      "node": "Find duplicate",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Respond Invalid",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find duplicate": {
+   "main": [
+    [
+     {
+      "node": "New?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "New?": {
+   "main": [
+    [
+     {
+      "node": "Log event",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Respond duplicate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Log event": {
+   "main": [
+    [
+     {
+      "node": "Get place",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get place": {
+   "main": [
+    [
+     {
+      "node": "Merge state",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Merge state": {
+   "main": [
+    [
+     {
+      "node": "Save place",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save place": {
+   "main": [
+    [
+     {
+      "node": "Respond OK",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Respond OK": {
+   "main": [
+    [
+     {
+      "node": "Route payload",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Route payload": {
+   "main": [
+    [
+     {
+      "node": "Route",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Route": {
+   "main": [
+    [
+     {
+      "node": "W4 Invite composer",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "W6 Welcome",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "W6b Trial switch-on",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "W9 Limit offer",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "W12 Win-back",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

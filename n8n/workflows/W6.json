@@ -1,0 +1,778 @@
+{
+ "name": "W6 Welcome and first week",
+ "nodes": [
+  {
+   "id": "n1c-ffgl4igc",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "n1d-3flqrqji",
+   "name": "Welcome",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W6 · node \"Welcome\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { event, place } from W0 (place = the row just written after partner_joined).\n// Output: the welcome message for both, the Stitches gift call, and flag updates.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst r = $json.place || $json;\nconst flags = (() => { try { return JSON.parse(r.offer_flags || '{}'); } catch { return {}; } })();\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst bn = first(r.builder_name), pn = first(r.partner_name);\nconst withinGift = r.hours_to_seat !== '' && Number(r.hours_to_seat) <= 48;\n\nif (flags.welcome_sent) return { json: { skip: true, reason: 'welcome already sent' } }; // one gift per place, ever\n\nconst text = `You're both home. ${bn}'s on the couch, ${pn} just walked in, and Biscuit wants to be fed by both of you.\n\nYour housewarming gift: 150 Stitches, Soultied's little currency for decorating your room together. Pick your first lamp tonight?${withinGift ? `\n\nAnd because you moved in within 48 hours: 2 weeks of Plus are yours. They switch on as soon as you've both opened a letter.` : ''}`;\n\nflags.welcome_sent = true;\nflags.welcome_due = false;\nflags.stitches_explained = true;\nflags.stitches_gift = 150;\nif (withinGift) flags.trial_pending = true;\n\nreturn {\n  json: {\n    place: r,\n    audience: 'both',\n    type: 'welcome',\n    message: { place_id: r.place_id, workflow: 'W6', step: 'welcome', subject: \"You're both home\", text, link: (ENV.SITE_URL || 'https://alokae02.github.io/soultied') + '/', channel: 'email', first_stitches: true },\n    // the gift itself: Soultied's API in production, a logged mock webhook in the demo\n    gift_call: { place_id: r.place_id, grant: 'stitches', amount: 150, reason: 'housewarming' },\n    update: { place_id: r.place_id, offer_flags: JSON.stringify(flags), status: r.status === 'seated' ? 'first_week' : r.status },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n1f-91gqaxns",
+   "name": "Not sent before?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n1e-j6f1eg92",
+       "leftValue": "={{ $json.skip === true }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "false",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n1g-euodog9j",
+   "name": "Deliver welcome",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    720,
+    -180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "n1h-peff62xu",
+   "name": "Stitches gift (mock)",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// Production: POST to Soultied's API. Demo: the gift is recorded in this execution.\nreturn { json: { granted: true, ...$('Welcome').item.json.gift_call } };"
+   }
+  },
+  {
+   "id": "n1i-fxj4a4p9",
+   "name": "Place update",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: $('Welcome').item.json.update };"
+   }
+  },
+  {
+   "id": "n1j-jkb2kg58",
+   "name": "Save place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    180
+   ],
+   "parameters": {
+    "operation": "appendOrUpdate",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "place_id"
+     ],
+     "schema": [
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "ref",
+       "displayName": "ref",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "cohort",
+       "displayName": "cohort",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "risk_score",
+       "displayName": "risk_score",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_user_id",
+       "displayName": "builder_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_name",
+       "displayName": "builder_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_email",
+       "displayName": "builder_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_country",
+       "displayName": "builder_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tz",
+       "displayName": "builder_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_device",
+       "displayName": "builder_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_line",
+       "displayName": "builder_line",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_email",
+       "displayName": "consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_push",
+       "displayName": "consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_name",
+       "displayName": "partner_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_user_id",
+       "displayName": "partner_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_email",
+       "displayName": "partner_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_country",
+       "displayName": "partner_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tz",
+       "displayName": "partner_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_device",
+       "displayName": "partner_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_email",
+       "displayName": "partner_consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_push",
+       "displayName": "partner_consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "created_at",
+       "displayName": "created_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "invite_shared_at",
+       "displayName": "invite_shared_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "gift_deadline",
+       "displayName": "gift_deadline",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_joined_at",
+       "displayName": "partner_joined_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "hours_to_seat",
+       "displayName": "hours_to_seat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_at",
+       "displayName": "builder_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_at",
+       "displayName": "partner_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_letter_both_at",
+       "displayName": "last_letter_both_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_nights_month",
+       "displayName": "movie_nights_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_month",
+       "displayName": "movie_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "limit_hits",
+       "displayName": "limit_hits",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "plus_status",
+       "displayName": "plus_status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "trial_until",
+       "displayName": "trial_until",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "offer_flags",
+       "displayName": "offer_flags",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nudges_sent",
+       "displayName": "nudges_sent",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action",
+       "displayName": "next_action",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action_at",
+       "displayName": "next_action_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "tz_flag",
+       "displayName": "tz_flag",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event",
+       "displayName": "last_event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event_at",
+       "displayName": "last_event_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "updated_at",
+       "displayName": "updated_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_phone",
+       "displayName": "builder_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_telegram_ok",
+       "displayName": "builder_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tg_chat",
+       "displayName": "builder_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_phone",
+       "displayName": "partner_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_telegram_ok",
+       "displayName": "partner_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tg_chat",
+       "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n1k-cjr32eqj",
+   "name": "Plan input",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    -180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: { place: $('Welcome').item.json.place } };"
+   }
+  },
+  {
+   "id": "n1l-cmtf4mnt",
+   "name": "First-week plan",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    -180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W7 · node \"First-week plan\"  (Code node, Mode: Run Once for Each Item) — runs right after W6.\n// Input $json: { event, place } (or a bare `places` row). Output: two messages, one per person in their own local times, + an .ics.\n// Looks for evening slots where BOTH are between 7 PM and 11 PM local, checking the real date (DST-safe).\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst r = $json.place || $json;\nconst tzA = r.builder_tz || 'Asia/Kolkata', tzB = r.partner_tz || tzA;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst hourIn = (d, tz) => +new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d);\nconst fmt = (d, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(d);\nconst city = tz => tz.split('/').pop().replace(/_/g, ' ').replace('Kolkata', 'Delhi');\n\n// scan hourly from tomorrow for 7 days; score 0 = both inside 7-11 PM; otherwise distance from it\nconst start = new Date(); start.setUTCMinutes(0, 0, 0); start.setUTCHours(start.getUTCHours() + 12);\nconst dist = h => (h >= 19 && h <= 22 ? 0 : h < 19 ? 19 - h : h - 22);\nconst awake = h => h >= 8 && h <= 23;\nlet best = null;\nfor (let i = 0; i < 24 * 7; i++) {\n  const d = new Date(start.getTime() + i * 3600e3);\n  const ha = hourIn(d, tzA), hb = hourIn(d, tzB);\n  if (!awake(ha) || !awake(hb)) continue;\n  const score = dist(ha) + dist(hb);\n  // prefer day 2-3 for the first movie night (uses one of the 3 free nights)\n  const dayBonus = i >= 24 && i < 72 ? -0.5 : 0;\n  if (!best || score + dayBonus < best.score) best = { d, score: score + dayBonus };\n}\nconst movie = best.d;\nconst plan = (tz, me, them) => `Your first week, planned for ${first(me)} and ${first(them)}:\n\nDay 0 · tonight: open your first letter together.\nDay 1 · a 2-player game (Two truths and a wish is a good start).\nMovie night · ${fmt(movie, tz)} your time${tz !== (tz === tzA ? tzB : tzA) ? ` (${fmt(movie, tz === tzA ? tzB : tzA)} in ${city(tz === tzA ? tzB : tzA)})` : ''}. Bring snacks; the couch is saved.\nDay 5 · The Old Attic escape room.\nDay 7 · pin a memory on the wall.`;\n\nconst stamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\\.\\d{3}/, '');\nconst end = new Date(movie.getTime() + 2 * 3600e3);\nconst ics = [\n  'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Soultied//First week//EN', 'BEGIN:VEVENT',\n  `UID:${r.place_id}-movie1@soultied`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(movie)}`, `DTEND:${stamp(end)}`,\n  `SUMMARY:Movie night with ${first(r.builder_name)} & ${first(r.partner_name)}`,\n  `DESCRIPTION:Your first movie night on the couch. ${(ENV.SITE_URL || 'https://alokae02.github.io/soultied')}/`, 'END:VEVENT', 'END:VCALENDAR',\n].join('\\r\\n');\n\nconst base = { place_id: r.place_id, workflow: 'W7', subject: 'Your first week, planned', channel: 'email', ics };\nreturn {\n  json: {\n    place: r,\n    movie_night_utc: movie.toISOString(),\n    both_in_window: best.score <= 0,\n    messages: {\n      builder: { ...base, step: 'plan_builder', text: plan(tzA, r.builder_name, r.partner_name) },\n      partner: { ...base, step: 'plan_partner', text: plan(tzB, r.partner_name, r.builder_name) },\n    },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n1m-2gwacu9b",
+   "name": "Two plans",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "const p = $json;\nreturn ['builder', 'partner'].map(who => ({ json: { place: p.place, audience: who, type: 'plan', message: p.messages[who] } }));"
+   }
+  },
+  {
+   "id": "n1n-rm2ed4t0",
+   "name": "Deliver plans",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    -180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Welcome",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Welcome": {
+   "main": [
+    [
+     {
+      "node": "Not sent before?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Not sent before?": {
+   "main": [
+    [
+     {
+      "node": "Deliver welcome",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Stitches gift (mock)",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Place update",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Place update": {
+   "main": [
+    [
+     {
+      "node": "Save place",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Deliver welcome": {
+   "main": [
+    [
+     {
+      "node": "Plan input",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Plan input": {
+   "main": [
+    [
+     {
+      "node": "First-week plan",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "First-week plan": {
+   "main": [
+    [
+     {
+      "node": "Two plans",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Two plans": {
+   "main": [
+    [
+     {
+      "node": "Deliver plans",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

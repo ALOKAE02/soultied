@@ -1,0 +1,249 @@
+{
+ "name": "S4 Vault",
+ "nodes": [
+  {
+   "id": "nf-6thaeimp",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "ng-1k26gkrc",
+   "name": "Free code",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "vault"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "type",
+       "lookupValue": "={{ $json.code_type }}"
+      },
+      {
+       "lookupColumn": "status",
+       "lookupValue": "free"
+      }
+     ]
+    },
+    "combineFilters": "AND",
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "nh-ykwk2n5w",
+   "name": "Pick first",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const t = $('When Executed by Another Workflow').first().json;\nconst r = $input.first().json;\nif (!r || !r.code) throw new Error('The vault has no free ' + t.code_type + ' codes left');\nreturn [{ json: { code: r.code, status: 'reserved', place_id: t.place_id, issued_at: new Date().toISOString() } }];"
+   }
+  },
+  {
+   "id": "ni-faqaxkzl",
+   "name": "Reserve",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "operation": "update",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "vault"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "code"
+     ],
+     "schema": [
+      {
+       "id": "code",
+       "displayName": "code",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "type",
+       "displayName": "type",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand",
+       "displayName": "brand",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "country",
+       "displayName": "country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "value",
+       "displayName": "value",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "issued_at",
+       "displayName": "issued_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "nj-dnsn9k59",
+   "name": "Return code",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return [{ json: { code: $('Pick first').first().json.code, type: $('When Executed by Another Workflow').first().json.code_type } }];"
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Free code",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Free code": {
+   "main": [
+    [
+     {
+      "node": "Pick first",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pick first": {
+   "main": [
+    [
+     {
+      "node": "Reserve",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Reserve": {
+   "main": [
+    [
+     {
+      "node": "Return code",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

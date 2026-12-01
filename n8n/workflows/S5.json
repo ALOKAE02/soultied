@@ -1,0 +1,537 @@
+{
+ "name": "S5 Send",
+ "nodes": [
+  {
+   "id": "n1-r0tbk2bs",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "n2-euyde4u9",
+   "name": "Find sent",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "msg_id",
+       "lookupValue": "={{ [$json.place_id, $json.workflow, $json.step, $json.who].join(':') }}"
+      },
+      {
+       "lookupColumn": "status",
+       "lookupValue": "sent"
+      }
+     ]
+    },
+    "combineFilters": "AND",
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n4-t056s6vw",
+   "name": "Not sent yet?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n3-0kyxsed7",
+       "leftValue": "={{ $json.msg_id }}",
+       "rightValue": "",
+       "operator": {
+        "type": "string",
+        "operation": "empty",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n5-9b1fudrx",
+   "name": "Recipient",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: $('When Executed by Another Workflow').item.json };"
+   }
+  },
+  {
+   "id": "n6-pu0polcf",
+   "name": "Prepare send",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// S5 · node \"Prepare send\"  (Code node in the S5 sub-workflow, Mode: Run Once for Each Item)\n// Input $json: { place_id, workflow, step, who, email, name, subject, text, forward_text?, link?, ics? }\n// Output: { msg_id, resend_body, outbox_row, telegram_text }\n// Settings: DRY_RUN=true sends every email to TEST_INBOX instead of the real address. RESEND_FROM, SITE_URL.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst DRY = ENV.DRY_RUN !== 'false';\nconst to = DRY ? ENV.TEST_INBOX : $json.email;\nconst msg_id = [$json.place_id, $json.workflow, $json.step, $json.who].join(':');\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst para = s => esc(s).split(/\\n{2,}/).map(p => `<p style=\"margin:0 0 14px;line-height:1.5\">${p.replace(/\\n/g, '<br>')}</p>`).join('');\n\n// the \"forward card\": a little paper card the builder forwards from their own WhatsApp\nconst card = $json.forward_text ? `\n  <div style=\"background:#fff8ea;border:3px solid #2b1e1c;box-shadow:4px 4px 0 #2b1e1c;padding:16px 18px;margin:18px 0\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28;margin-bottom:8px\">To forward</div>\n    <div style=\"font-size:15px;line-height:1.5;color:#3a2a26\">${esc($json.forward_text)}</div>\n    ${$json.link ? `<div style=\"margin-top:12px\"><a href=\"https://wa.me/?text=${encodeURIComponent($json.forward_text)}\" style=\"display:inline-block;background:#5f8a5a;color:#fff4e2;text-decoration:none;padding:8px 14px;border:3px solid #2b1e1c;font-weight:bold\">Send on WhatsApp</a></div>` : ''}\n  </div>` : '';\n\nconst html = `<!doctype html><html><body style=\"margin:0;background:#1a1214;padding:24px 12px;font-family:'Pixelify Sans',ui-monospace,Menlo,monospace\">\n  <div style=\"max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #120a0c;padding:22px 24px;color:#3a2a26\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28\">Soultied · your little place</div>\n    <div style=\"height:3px;background:repeating-linear-gradient(90deg,#d6c29c 0 6px,transparent 6px 9px);margin:10px 0 16px\"></div>\n    ${DRY ? `<p style=\"font-size:12px;background:#eadbbd;padding:6px 8px\">DRY RUN · would go to ${esc($json.email)} (${esc($json.who)})</p>` : ''}\n    ${para($json.text)}\n    ${card}\n    ${$json.link && !$json.forward_text ? `<p><a href=\"${esc($json.link)}\" style=\"color:#8e2f28;font-weight:bold\">Open our place</a></p>` : ''}\n    <p style=\"font-size:11px;color:#7a5a48;margin-top:18px\">You get this because you said yes to emails about your place. <a href=\"${esc((ENV.SITE_URL || '') + '/?unsubscribe=' + $json.place_id)}\" style=\"color:#7a5a48\">Stop these</a>.</p>\n  </div></body></html>`;\n\nconst resend_body = {\n  from: ENV.RESEND_FROM || 'Soultied <onboarding@resend.dev>',\n  to: [to],\n  subject: (DRY ? '[DRY RUN] ' : '') + $json.subject,\n  html,\n  text: $json.text + ($json.forward_text ? `\\n\\nTo forward:\\n${$json.forward_text}` : ''),\n  ...($json.ics ? { attachments: [{ filename: 'movie-night.ics', content: Buffer.from($json.ics).toString('base64') }] } : {}),\n};\n\nreturn {\n  json: {\n    msg_id,\n    // the IF nodes after this read these two, so no other node needs the settings\n    send_email: !DRY || ENV.DRY_RUN_EMAIL !== 'false',\n    copy_to_telegram: DRY,\n    resend_body,\n    outbox_row: {\n      msg_id, place_id: $json.place_id, workflow: $json.workflow, audience: $json.who, channel: 'email',\n      draft: $json.text.slice(0, 1000), brand_check: $json.brand_check || 'pass', status: 'sent',\n      approver: 'template', approved_at: '', reason: DRY ? 'dry_run' : '', sent_at: new Date().toISOString(),\n    },\n    telegram_text: `📮 ${$json.workflow} → ${$json.who} (${$json.name})\\n${$json.subject}\\n\\n${$json.text}${$json.forward_text ? `\\n\\n↪ ${$json.forward_text}` : ''}`,\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n8-r245unim",
+   "name": "Email on?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n7-qhhst2kk",
+       "leftValue": "={{ $json.send_email }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n9-7075b1dj",
+   "name": "Resend",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1440,
+    -180
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://api.resend.com/emails",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.resend_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_RESEND__",
+     "name": "Resend key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "na-bz7og14q",
+   "name": "Outbox row",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: $('Prepare send').item.json.outbox_row };"
+   }
+  },
+  {
+   "id": "nb-r0rxgnty",
+   "name": "Log sent",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "nd-hf8z4ojq",
+   "name": "Copy to Telegram?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "nc-yg7uxsqx",
+       "leftValue": "={{ $('Prepare send').item.json.copy_to_telegram }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "ne-nmjlp1jp",
+   "name": "Copy to Telegram",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    2400,
+    0
+   ],
+   "parameters": {
+    "chatId": "__CHAT_ID__",
+    "text": "={{ String($('Prepare send').item.json.telegram_text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Find sent",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find sent": {
+   "main": [
+    [
+     {
+      "node": "Not sent yet?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Not sent yet?": {
+   "main": [
+    [
+     {
+      "node": "Recipient",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Recipient": {
+   "main": [
+    [
+     {
+      "node": "Prepare send",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepare send": {
+   "main": [
+    [
+     {
+      "node": "Email on?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Email on?": {
+   "main": [
+    [
+     {
+      "node": "Resend",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Outbox row",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Resend": {
+   "main": [
+    [
+     {
+      "node": "Outbox row",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Outbox row": {
+   "main": [
+    [
+     {
+      "node": "Log sent",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Log sent": {
+   "main": [
+    [
+     {
+      "node": "Copy to Telegram?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Copy to Telegram?": {
+   "main": [
+    [
+     {
+      "node": "Copy to Telegram",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

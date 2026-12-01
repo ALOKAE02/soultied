@@ -1,0 +1,22 @@
+{
+  "instance": "https://alokae.app.n8n.cloud",
+  "sheet": "https://docs.google.com/spreadsheets/d/1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU/edit",
+  "workflows": {
+    "W0 Event intake": "pAc1QAvRamsyN3AC",
+    "S5 Send": "IXNgPZV6SVfgalgc",
+    "S4 Vault": "wHn8WFRhyksl1c1n",
+    "Deliver": "tLnN7ZVIY1fVtRqJ",
+    "W4 Invite composer": "HdOZBp0mqqZydzwU",
+    "W6 Welcome and first week": "3kJ8vsGWmBcWlNHi",
+    "W6b Trial switch-on": "K1gJwCBIFQqTFvcG",
+    "W9 Limit offer": "zFKtWVOqWoU9Birr",
+    "W12 Win-back": "k7Ucw2a2D6FwOftn",
+    "W5 Seat clock (scheduler)": "kzCAWColBQTM5zVv",
+    "W8 Quiet-week watcher": "vWpfDkvXBtdPDYUN",
+    "W14 Telegram approvals": "ompHYtS9kS1TJmIP",
+    "W1 Moment listener": "yqbOTO5dJaUjSE9K",
+    "W15 Scoreboard and memo": "5xGeBznZnwibcMyn",
+    "W16 Errors": "LpyII3ceKHD6L7SU",
+    "Delete my data": "Fb4DLv63XCFYn2dq"
+  }
+}

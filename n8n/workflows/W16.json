@@ -1,0 +1,56 @@
+{
+ "name": "W16 Errors",
+ "nodes": [
+  {
+   "id": "n5g-dj54k4az",
+   "name": "Error Trigger",
+   "type": "n8n-nodes-base.errorTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "n5h-xt26p7ii",
+   "name": "Alert",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "chatId": "__CHAT_ID__",
+    "text": "={{ String('⚠️ ' + $json.workflow.name + ' failed at ' + ($json.execution.lastNodeExecuted || '?') + ': ' + ($json.execution.error?.message || 'unknown error')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Error Trigger": {
+   "main": [
+    [
+     {
+      "node": "Alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

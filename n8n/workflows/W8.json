@@ -1,0 +1,767 @@
+{
+ "name": "W8 Quiet-week watcher",
+ "nodes": [
+  {
+   "id": "n3h-jpj5rlut",
+   "name": "Daily 6 PM",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    -180
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "days",
+       "triggerAtHour": 18
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "n3i-mrj53329",
+   "name": "Run by hand",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    180
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "n3j-lc7kgkny",
+   "name": "All places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n3k-iahxaala",
+   "name": "Quiet watch",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// W8 · node \"Quiet watch\"  (Code node, Mode: Run Once for All Items) — daily 6 PM IST.\n// Input: every `places` row. Output: one item per action: one_sided prompt, quiet_nudge, or went_quiet.\n// Never messages the quiet partner about being quiet.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\nconst DAY = 24 * 3600e3 / SPEED;\nconst now = Date.now();\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst out = [];\nfor (const { json: r } of $input.all()) {\n  if (!['seated', 'first_week', 'habit', 'active', 'won_back'].includes(r.status)) continue;\n  const flags = (() => { try { return JSON.parse(r.offer_flags || '{}'); } catch { return {}; } })();\n  const a = Date.parse(r.builder_letter_at || r.created_at || 0), b = Date.parse(r.partner_letter_at || r.partner_joined_at || 0);\n  const ageA = (now - a) / DAY, ageB = (now - b) / DAY;\n  const days = (now - Date.parse(r.partner_joined_at || r.created_at)) / DAY;\n\n  // leading indicator: both opened a letter on day 1\n  if (!flags.both_day1 && r.last_letter_both_at && Date.parse(r.last_letter_both_at) - Date.parse(r.partner_joined_at) <= 1.5 * DAY) {\n    flags.both_day1 = true;\n    out.push({ json: { action: 'mark', place: r, update: { place_id: r.place_id, offer_flags: JSON.stringify(flags) } } });\n    continue;\n  }\n  // neither for 3 days in week 2, already nudged once 3+ days ago: hand over to the win-back\n  if (flags.sent?.quiet_nudge && ageA > 3 && ageB > 3 && (now - Date.parse(flags.quiet_nudge_at)) / DAY > 3) {\n    out.push({ json: { action: 'went_quiet', place: r, update: { place_id: r.place_id, status: 'quiet' } } });\n    continue;\n  }\n  const bump = (type, extra = {}) => JSON.stringify({ ...flags, ...extra, sent: { ...(flags.sent || {}), [type]: (flags.sent?.[type] || 0) + 1 } });\n  // neither for 3 days (week 2): one gentle nudge to both, tied to their last moment\n  if (!flags.sent?.quiet_nudge && days >= 7 && ageA > 3 && ageB > 3) {\n    out.push({ json: { action: 'quiet_nudge', place: r, audience: 'both', type: 'quiet_nudge',\n      update: { place_id: r.place_id, offer_flags: bump('quiet_nudge', { quiet_nudge_at: new Date().toISOString() }) },\n      message: { place_id: r.place_id, workflow: 'W8', step: 'quiet_nudge', subject: 'The couch kept your spot',\n        text: `It's been a quiet few days in your place. Biscuit's curled up where you left off, and today's letter is a short one. Open it whenever you two have a minute.`, channel: 'email' } } });\n    continue;\n  }\n  // one-sided: one active, the other not for 2 days -> prompt the active one only\n  if (!flags.sent?.one_sided && ((ageA <= 1 && ageB > 2) || (ageB <= 1 && ageA > 2))) {\n    const active = ageA <= 1 ? 'builder' : 'partner';\n    const quietName = first(active === 'builder' ? r.partner_name : r.builder_name);\n    out.push({ json: { action: 'one_sided', place: r, audience: active, type: 'one_sided',\n      update: { place_id: r.place_id, offer_flags: bump('one_sided') },\n      message: { place_id: r.place_id, workflow: 'W8', step: 'one_sided', subject: `Leave ${quietName} a note`,\n        text: `Leave ${quietName} a note on the wall; it'll be there when they log in. Something small is plenty: what made you think of them today?`, channel: 'email' } } });\n  }\n}\nreturn out;\n"
+   }
+  },
+  {
+   "id": "n3l-q4c37jmf",
+   "name": "Flatten updates",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "return $input.all().filter(i => i.json.update).map(i => ({ json: i.json.update }));"
+   }
+  },
+  {
+   "id": "n3m-ctjghjrj",
+   "name": "Save places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    -180
+   ],
+   "parameters": {
+    "operation": "appendOrUpdate",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "place_id"
+     ],
+     "schema": [
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "ref",
+       "displayName": "ref",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "cohort",
+       "displayName": "cohort",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "risk_score",
+       "displayName": "risk_score",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_user_id",
+       "displayName": "builder_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_name",
+       "displayName": "builder_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_email",
+       "displayName": "builder_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_country",
+       "displayName": "builder_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tz",
+       "displayName": "builder_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_device",
+       "displayName": "builder_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_line",
+       "displayName": "builder_line",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_email",
+       "displayName": "consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_push",
+       "displayName": "consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_name",
+       "displayName": "partner_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_user_id",
+       "displayName": "partner_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_email",
+       "displayName": "partner_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_country",
+       "displayName": "partner_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tz",
+       "displayName": "partner_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_device",
+       "displayName": "partner_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_email",
+       "displayName": "partner_consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_push",
+       "displayName": "partner_consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "created_at",
+       "displayName": "created_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "invite_shared_at",
+       "displayName": "invite_shared_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "gift_deadline",
+       "displayName": "gift_deadline",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_joined_at",
+       "displayName": "partner_joined_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "hours_to_seat",
+       "displayName": "hours_to_seat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_at",
+       "displayName": "builder_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_at",
+       "displayName": "partner_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_letter_both_at",
+       "displayName": "last_letter_both_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_nights_month",
+       "displayName": "movie_nights_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_month",
+       "displayName": "movie_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "limit_hits",
+       "displayName": "limit_hits",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "plus_status",
+       "displayName": "plus_status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "trial_until",
+       "displayName": "trial_until",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "offer_flags",
+       "displayName": "offer_flags",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nudges_sent",
+       "displayName": "nudges_sent",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action",
+       "displayName": "next_action",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action_at",
+       "displayName": "next_action_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "tz_flag",
+       "displayName": "tz_flag",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event",
+       "displayName": "last_event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event_at",
+       "displayName": "last_event_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "updated_at",
+       "displayName": "updated_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_phone",
+       "displayName": "builder_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_telegram_ok",
+       "displayName": "builder_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tg_chat",
+       "displayName": "builder_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_phone",
+       "displayName": "partner_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_telegram_ok",
+       "displayName": "partner_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tg_chat",
+       "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n3n-k0bxtbaj",
+   "name": "Action",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    720,
+    180
+   ],
+   "parameters": {
+    "mode": "expression",
+    "numberOutputs": 4,
+    "output": "={{ (i => i < 0 ? 3 : i)([\"one_sided\",\"quiet_nudge\",\"went_quiet\"].indexOf($json.action)) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "n3o-asgo5bf9",
+   "name": "Deliver",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "n3p-p6qp3k7w",
+   "name": "Win-back input",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    360
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: { place: $json.place } };"
+   }
+  },
+  {
+   "id": "n3q-yqe1xs7o",
+   "name": "W12 Win-back",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    360
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_W12__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": false
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Daily 6 PM": {
+   "main": [
+    [
+     {
+      "node": "All places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run by hand": {
+   "main": [
+    [
+     {
+      "node": "All places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "All places": {
+   "main": [
+    [
+     {
+      "node": "Quiet watch",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Quiet watch": {
+   "main": [
+    [
+     {
+      "node": "Flatten updates",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Action",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Flatten updates": {
+   "main": [
+    [
+     {
+      "node": "Save places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Action": {
+   "main": [
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Win-back input",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Win-back input": {
+   "main": [
+    [
+     {
+      "node": "W12 Win-back",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

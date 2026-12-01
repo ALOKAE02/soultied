@@ -1,0 +1,928 @@
+{
+ "name": "W9 Limit offer",
+ "nodes": [
+  {
+   "id": "n20-3ubizqip",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "n21-hvcr1w5q",
+   "name": "Limit offer",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W9 · node \"Limit offer\"  (Code node, Mode: Run Once for Each Item) — on limit_reached.\n// Input $json: { event, place } as handed over by W0's \"Route payload\" node.\n// Output: { skip } or { codes_needed[], message, audience, update }.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst r = $json.place || $json;\nconst ev = $json.event || {};\nconst feature = ev.props?.feature || 'movie_night';\nconst now = Date.now();\nconst flags = (() => { try { return JSON.parse(r.offer_flags || '{}'); } catch { return {}; } })();\nconst trialOn = r.plus_status === 'trial' && Date.parse(r.trial_until || 0) > now;\nif (r.plus_status === 'plus' || trialOn) return { json: { skip: true, reason: 'on Plus or in the trial' } };\n\nconst IN = (r.builder_country || ev.country) === 'IN';\nconst P = IN ? { c: '₹', y: '1,199', yHw: '899', m: '149', mHw: '99' } : { c: '$', y: '29.99', yHw: '22.49', m: '3.99', mHw: '2.99' };\nconst hwOpen = !flags.hw_until || Date.parse(flags.hw_until) > now;\nconst firstEver = !flags.bonus_night_issued && feature === 'movie_night';\nconst codes = [];\nlet text;\nconst priceLine = hwOpen\n  ? `If you'd like every night: your housewarming price is ${P.c}${P.yHw} for your first year of Plus (usually ${P.c}${P.y}), or ${P.c}${P.mHw} for your first month (usually ${P.c}${P.m}). One of you pays, you both get it. Full refund within 7 days if it's not for you.`\n  : `Plus is ${P.c}${P.y} a year (about ${P.c}${IN ? '100' : '2.50'} a month) or ${P.c}${P.m} a month. One of you pays, you both get it. Full refund within 7 days if it's not for you.`;\n\nif (firstEver) {\n  codes.push('bonus_night');\n  if (hwOpen) codes.push('housewarming');\n  flags.bonus_night_issued = true;\n  text = `You two used all 3 movie nights this month. Tonight's is on us: {{BONUS_NIGHT}}\\n\\n${priceLine}${hwOpen ? '\\n\\nHousewarming code: {{HOUSEWARMING}}' : ''}`;\n} else {\n  if (hwOpen && !flags.hw_code_sent) codes.push('housewarming');\n  const what = feature === 'movie_night' ? 'all 3 movie nights this month' : feature === 'escape_room' ? 'the free escape room' : 'the free games';\n  text = `You two have been through ${what}. ${priceLine}${codes.length ? '\\n\\nHousewarming code: {{HOUSEWARMING}}' : ''}`;\n}\nif (codes.includes('housewarming')) { flags.hw_code_sent = true; flags.hw_until = flags.hw_until || new Date(now + 14 * 864e5).toISOString(); }\n\n// \"both present\" can't be read from one event: send to both only if both were active in the last 48 h\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\nconst recent = t => t && now - Date.parse(t) < 48 * 3600e3 / SPEED;\nconst audience = recent(r.builder_letter_at) && recent(r.partner_letter_at) ? 'both' : (r.partner_user_id === ev.user_id ? 'partner' : 'builder');\n\nreturn {\n  json: {\n    skip: false, place: r, codes_needed: codes, audience, type: firstEver ? 'bonus_night' : 'limit_offer',\n    message: { place_id: r.place_id, workflow: 'W9', step: `limit_${r.limit_hits || 1}`, subject: firstEver ? \"Tonight's movie is on us\" : 'Every night, if you like', text, channel: 'email' },\n    update: { place_id: r.place_id, offer_flags: JSON.stringify(flags) },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n23-g3xx7bo8",
+   "name": "Not on Plus?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n22-dlaclxlf",
+       "leftValue": "={{ $json.skip === true }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "false",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n25-tom6z78d",
+   "name": "Codes needed?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n24-dpdthee3",
+       "leftValue": "={{ $json.codes_needed.length > 0 }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n26-c25azihv",
+   "name": "Codes to issue",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "const b = $json;\nreturn b.codes_needed.map(t => ({ json: { place_id: b.place.place_id, code_type: t } }));"
+   }
+  },
+  {
+   "id": "n27-e508lts6",
+   "name": "Vault (S4)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1200,
+    -180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_S4__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "n28-ep1idw0b",
+   "name": "Fill codes",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "// node \"Fill codes\"  (Code node, Mode: Run Once for All Items) — after the S4 vault call(s) in W6b / W9.\n// Input: one item per reserved code ({ code, type }). Reads the message from the node named in SOURCE_NODE.\n// Replaces {{BONUS_NIGHT}}, {{HOUSEWARMING}}, {{PLUS_TRIAL}} with the real codes.\nconst SOURCE_NODE = 'Limit offer'; // in W6b change this to 'Trial check'\nconst base = $(SOURCE_NODE).first().json;\nlet text = base.message.text;\nconst codes = [];\nfor (const { json: c } of $input.all()) {\n  if (!c.code) continue;\n  codes.push(c.code);\n  text = text.replace(`{{${String(c.type).toUpperCase()}}}`, c.code);\n}\nif (/\\{\\{[A-Z_]+\\}\\}/.test(text)) throw new Error('A code placeholder was not filled. Is the vault out of free codes of that type?');\nreturn [{ json: { ...base, codes, message: { ...base.message, text } } }];\n"
+   }
+  },
+  {
+   "id": "n29-gc2dhilf",
+   "name": "Deliver",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "n2a-qzlhc63y",
+   "name": "Place update",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return [{ json: $('Limit offer').first().json.update }];"
+   }
+  },
+  {
+   "id": "n2b-58iyrf76",
+   "name": "Save place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    2160,
+    0
+   ],
+   "parameters": {
+    "operation": "appendOrUpdate",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "place_id"
+     ],
+     "schema": [
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "ref",
+       "displayName": "ref",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "cohort",
+       "displayName": "cohort",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "risk_score",
+       "displayName": "risk_score",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_user_id",
+       "displayName": "builder_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_name",
+       "displayName": "builder_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_email",
+       "displayName": "builder_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_country",
+       "displayName": "builder_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tz",
+       "displayName": "builder_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_device",
+       "displayName": "builder_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_line",
+       "displayName": "builder_line",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_email",
+       "displayName": "consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_push",
+       "displayName": "consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_name",
+       "displayName": "partner_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_user_id",
+       "displayName": "partner_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_email",
+       "displayName": "partner_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_country",
+       "displayName": "partner_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tz",
+       "displayName": "partner_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_device",
+       "displayName": "partner_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_email",
+       "displayName": "partner_consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_push",
+       "displayName": "partner_consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "created_at",
+       "displayName": "created_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "invite_shared_at",
+       "displayName": "invite_shared_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "gift_deadline",
+       "displayName": "gift_deadline",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_joined_at",
+       "displayName": "partner_joined_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "hours_to_seat",
+       "displayName": "hours_to_seat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_at",
+       "displayName": "builder_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_at",
+       "displayName": "partner_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_letter_both_at",
+       "displayName": "last_letter_both_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_nights_month",
+       "displayName": "movie_nights_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_month",
+       "displayName": "movie_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "limit_hits",
+       "displayName": "limit_hits",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "plus_status",
+       "displayName": "plus_status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "trial_until",
+       "displayName": "trial_until",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "offer_flags",
+       "displayName": "offer_flags",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nudges_sent",
+       "displayName": "nudges_sent",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action",
+       "displayName": "next_action",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action_at",
+       "displayName": "next_action_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "tz_flag",
+       "displayName": "tz_flag",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event",
+       "displayName": "last_event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event_at",
+       "displayName": "last_event_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "updated_at",
+       "displayName": "updated_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_phone",
+       "displayName": "builder_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_telegram_ok",
+       "displayName": "builder_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tg_chat",
+       "displayName": "builder_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_phone",
+       "displayName": "partner_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_telegram_ok",
+       "displayName": "partner_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tg_chat",
+       "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n2c-9dsb4cth",
+   "name": "Issued codes",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "return $('Fill codes').first().json.codes.map(c => ({ json: { code: c, status: 'issued' } }));"
+   }
+  },
+  {
+   "id": "n2d-vzv07m26",
+   "name": "Mark issued",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1920,
+    -180
+   ],
+   "parameters": {
+    "operation": "update",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "vault"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "code"
+     ],
+     "schema": [
+      {
+       "id": "code",
+       "displayName": "code",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "type",
+       "displayName": "type",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand",
+       "displayName": "brand",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "country",
+       "displayName": "country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "value",
+       "displayName": "value",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "issued_at",
+       "displayName": "issued_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Limit offer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Limit offer": {
+   "main": [
+    [
+     {
+      "node": "Not on Plus?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Not on Plus?": {
+   "main": [
+    [
+     {
+      "node": "Codes needed?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Codes needed?": {
+   "main": [
+    [
+     {
+      "node": "Codes to issue",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Codes to issue": {
+   "main": [
+    [
+     {
+      "node": "Vault (S4)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Vault (S4)": {
+   "main": [
+    [
+     {
+      "node": "Fill codes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Fill codes": {
+   "main": [
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Issued codes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Issued codes": {
+   "main": [
+    [
+     {
+      "node": "Mark issued",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Deliver": {
+   "main": [
+    [
+     {
+      "node": "Place update",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Place update": {
+   "main": [
+    [
+     {
+      "node": "Save place",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

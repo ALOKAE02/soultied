@@ -1,0 +1,149 @@
+{
+ "name": "W4 Invite composer",
+ "nodes": [
+  {
+   "id": "n17-2td1mfdr",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "n18-drqhu0yj",
+   "name": "Invite prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W4 · node \"Invite prompt\"  (Code node, Mode: Run Once for Each Item) — on place_created.\n// Input $json: { event, place } from W0. Output: the place + a Gemini request for 3 invite options.\n// Cohort A = curiosity-gap invite; cohort B = offer-led invite (both are honest; B names the 48-hour gift).\nconst r = $json.place || $json;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst QUESTIONS = ['Sing in the shower, or dance in the kitchen?', 'Surprises for you?', 'Our perfect lazy Sunday starts with…',\n  'What would you cook for me first?', 'The first thing we do when we see each other again?', 'Pick a little ritual for us', 'Which room would you decorate first?'];\nconst q = $json.event?.props?.letter_question || QUESTIONS[Math.floor(Date.now() / 864e5) % QUESTIONS.length];\nconst prompt = `Write 3 short WhatsApp messages that ${first(r.builder_name)} could send to ${first(r.partner_name)}, their partner who lives far away, inviting them into a little shared pixel room called Soultied.\nWrite in ${first(r.builder_name)}'s own voice: first person, warm, a little playful, never salesy. Each message under 240 characters. No emojis in a row, no hashtags, no exclamation marks in a row, no \"unlock\", no urgency words.\nFacts you may use: ${first(r.builder_name)} is already on the couch by the fire; there is a cat called Biscuit who needs a name; ${first(r.builder_name)} answered today's question: \"${q}\"; ${first(r.partner_name)} answers theirs to see it.${r.cohort === 'B' ? ' If they join within 2 days of the invite, they both get 2 weeks of Plus for free. Say this once, plainly, and always keep the condition (join within 2 days); never promise Plus without it.' : ''}${r.builder_line ? `\\nA line ${first(r.builder_name)} typed for them: \"${r.builder_line}\" (work it in naturally in at least one message).` : ''}\nDo not include a link; it is added after.\nReturn ONLY JSON: {\"options\": [string, string, string]}`;\nreturn {\n  json: {\n    place: r,\n    question: q,\n    gemini_body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.9 } },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n19-d13zcehw",
+   "name": "Gemini invites",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.gemini_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "n1a-lawcqavg",
+   "name": "Pick invite",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W4 · node \"Pick invite\"  (Code node, Mode: Run Once for Each Item) — after the Gemini HTTP Request.\n// Parses the 3 options (falls back to a template if Gemini fails), builds the email + forward card for Deliver.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst base = $('Invite prompt').item.json;\nconst r = base.place;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst bn = first(r.builder_name), pn = first(r.partner_name);\nconst link = `${ENV.SITE_URL || 'https://alokae02.github.io/soultied'}/?join=${encodeURIComponent(r.place_id)}&from=${encodeURIComponent(bn)}&pn=${encodeURIComponent(pn)}&src=invite`;\nlet options = [];\ntry {\n  const j = JSON.parse(($json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim());\n  options = (j.options || []).filter(s => typeof s === 'string' && s.length > 20 && s.length <= 260).slice(0, 3);\n} catch { /* fall through to the template */ }\nif (options.length < 3) {\n  options = [\n    `${pn}, I made us a little place. I'm on the couch, the fire's lit, and our cat Biscuit still needs a name. I answered today's question: answer yours to see mine.`,\n    `Saved you a seat on our couch. There's a cat, a fireplace and a question waiting for you: \"${base.question}\"`,\n    `I found a tiny room for the two of us. Come sit with me for a minute?`,\n  ].slice(0, 3);\n}\nconst withLink = s => `${s} ${link}`;\nconst text = `Here are three ways to invite ${pn}. Pick the one that sounds most like you and send it yourself, from your own WhatsApp or messages. We never message ${pn} ourselves.\n\n1. ${options[0]}\n\n2. ${options[1]}\n\n3. ${options[2]}`;\nreturn {\n  json: {\n    place: r,\n    audience: 'builder',\n    type: 'invite',\n    message: { place_id: r.place_id, workflow: 'W4', step: 'invite_options', subject: `Three ways to invite ${pn}`, text, forward_text: withLink(options[0]).slice(0, 300), link, channel: 'email' },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n1b-1qag7gsv",
+   "name": "Deliver",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Invite prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Invite prompt": {
+   "main": [
+    [
+     {
+      "node": "Gemini invites",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini invites": {
+   "main": [
+    [
+     {
+      "node": "Pick invite",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pick invite": {
+   "main": [
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

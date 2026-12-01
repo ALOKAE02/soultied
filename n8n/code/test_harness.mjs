@@ -1,0 +1,209 @@
+// Runs every Code-node file with n8n-style stubs ($json, $input, $env, $('Node')) through one couple's life.
+//   node n8n/code/test_harness.mjs
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import assert from 'node:assert/strict';
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const env = { CLOCK_SPEED: '1', SITE_URL: 'http://localhost:5173', DRY_RUN: 'true', TEST_INBOX: 'test@example.com', TELEGRAM_APPROVERS: '111', QUIET_HOURS_OFF: 'true' };
+
+function run(file, { json = {}, items = [], nodes = {} } = {}) {
+  const src = readFileSync(join(dir, file), 'utf8');
+  const $ = name => { if (!(name in nodes)) throw new Error(`no node ${name}`); return { item: { json: nodes[name] }, first: () => ({ json: nodes[name] }) }; };
+  const src_items = items.length ? items : [json];
+  const $input = { all: () => src_items.map(j => ({ json: j })), first: () => ({ json: src_items[0] }) };
+  const fn = new Function('$json', '$input', '$vars', '$', 'Buffer', src);
+  return fn(json, $input, env, $, Buffer);
+}
+const H = 3600e3;
+const iso = t => new Date(t).toISOString();
+const t0 = Date.now() - 10 * H;
+
+function payload(event, user, at, props = {}) {
+  return { body: { event, at: iso(at), place_id: 'pl_test', user_id: user, country: user === 'u_b' ? 'IN' : 'CA', timezone: user === 'u_b' ? 'Asia/Kolkata' : 'America/Toronto', source: 'reddit', channel: 'web', consent: { email: true, push: false }, props: { role: user === 'u_b' ? 'builder' : 'partner', name: user === 'u_b' ? 'Aanya' : 'Rohan', email: user === 'u_b' ? 'aanya@example.com' : 'rohan@example.com', device: 'laptop', ...props } } };
+}
+function step(row, p) {
+  const v = run('w0_validate.js', { json: p }).json;
+  assert.ok(v.valid, 'valid: ' + v.errors);
+  return run('w0_merge_state.js', { json: row, nodes: { Validate: v } }).json;
+}
+
+// --- W0 validate edge cases
+let v = run('w0_validate.js', { json: { body: { event: 'partner_jumped', place_id: 'x' } } }).json;
+assert.equal(v.valid, false); console.log('✓ bad payload rejected:', v.errors.slice(0, 3).join(', '));
+v = run('w0_validate.js', { json: { body: { ...payload('signed_up', 'u_b', t0).body, timezone: '' } } }).json;
+assert.equal(v.timezone, 'Asia/Kolkata'); assert.equal(v.tz_flag, true); console.log('✓ missing tz → country default + tz_flag');
+assert.equal(v.dedupe_key, `pl_test|signed_up|${iso(t0)}`); console.log('✓ dedupe key = place|event|at');
+
+// --- lifecycle through Merge state
+let row = {};
+row = step(row, payload('signed_up', 'u_b', t0 - 20 * 60e3));
+row = step(row, payload('place_created', 'u_b', t0 - 10 * 60e3, { partner_name: 'Rohan', line: 'I miss our Sunday chai.' }));
+assert.ok(row.risk_score > 0 && row.risk_score < 1); console.log('✓ place_created, risk', row.risk_score, 'cohort', row.cohort);
+row = step(row, payload('invite_shared', 'u_b', t0));
+assert.equal(row.status, 'invite_shared'); assert.equal(row.next_action, 'nudge_1');
+assert.equal(Date.parse(row.next_action_at), t0 + 6 * H); console.log('✓ invite_shared → nudge_1 at +6h');
+
+// --- W5 scheduler: nudge_1 is due (invite was 10h ago)
+let due = run('w5_due_nudges.js', { items: [row, { place_id: 'pl_other', status: 'seated' }] });
+assert.equal(due.length, 1); assert.equal(due[0].json.message.step, 'nudge_1');
+console.log('✓ W5 due:', due[0].json.message.subject, '| next', due[0].json.update.next_action);
+console.log('   ', due[0].json.message.text.split('\n')[0]);
+const beforeNudge = { ...row };
+row = { ...row, ...due[0].json.update };
+
+// --- S2: builder gets it (quiet hours off); partner is not seated yet
+let gate = run('s2_consent_gate.js', { json: { place: beforeNudge, audience: 'both', type: 'seat_nudge', message: due[0].json.message } });
+assert.equal(gate[0].json.decision, 'send_now'); assert.equal(gate[1].json.reason, 'partner_not_seated');
+assert.equal(gate[0].json.subject, due[0].json.message.subject);
+console.log('✓ S2 builder send_now, partner skipped (not seated), message carried through');
+gate = run('s2_consent_gate.js', { json: { place: { ...beforeNudge, consent_email: 'FALSE' }, audience: 'builder', type: 'seat_nudge' } });
+assert.equal(gate[0].json.reason, 'skipped_no_consent'); console.log('✓ S2 no consent → skipped_no_consent');
+gate = run('s2_consent_gate.js', { json: { place: { ...beforeNudge, nudges_sent: 3 }, audience: 'builder', type: 'seat_nudge' } });
+assert.equal(gate[0].json.reason, 'cap_reached'); console.log('✓ S2 4th seat nudge → cap_reached');
+env.QUIET_HOURS_OFF = 'false';
+gate = run('s2_consent_gate.js', { json: { place: beforeNudge, audience: 'builder', type: 'seat_nudge' } });
+console.log('✓ S2 with quiet hours on (IST now):', gate[0].json.decision, gate[0].json.send_at || '');
+env.QUIET_HOURS_OFF = 'true';
+
+// --- S1
+let s1 = run('s1_hard_rules.js', { json: { text: 'Unlock premium engagement features! Hurry, limited time!!', channel: 'whatsapp' } }).json;
+assert.equal(s1.hard_pass, false); console.log('✓ S1 hype blocked:', s1.hard_reasons.join('; '));
+s1 = run('s1_hard_rules.js', { json: { text: due[0].json.message.forward_text, channel: 'whatsapp' } }).json;
+assert.equal(s1.hard_pass, true, s1.hard_reasons.join()); console.log('✓ S1 nudge forward text passes hard rules');
+const gem = t => ({ candidates: [{ content: { parts: [{ text: t }] } }] });
+let d = run('s1_decide.js', { json: gem('{"pass":true,"reasons":[],"tone":"cosy"}'), nodes: { 'Hard rules': s1 } }).json;
+assert.equal(d.brand_check, 'pass');
+d = run('s1_decide.js', { json: gem('not json'), nodes: { 'Hard rules': s1 } }).json;
+assert.equal(d.brand_check, 'fail'); assert.ok(d.redraft_body); console.log('✓ S1 critic parse failure = fail, redraft prepared');
+d = run('s1_decide.js', { json: gem('{"pass":true,"reasons":[],"tone":"pushy"}'), nodes: { 'Hard rules': s1 } }).json;
+assert.equal(d.brand_check, 'fail'); console.log('✓ S1 pushy tone = fail');
+
+// --- S5
+const s5 = run('s5_prepare.js', { json: { ...gate[0].json, workflow: 'W5', step: 'nudge_1', subject: 'Hi', text: 'Hello\n\nthere', forward_text: 'fwd', link: 'http://x' } }).json;
+assert.deepEqual(s5.resend_body.to, ['test@example.com']); assert.ok(s5.resend_body.subject.startsWith('[DRY RUN]'));
+console.log('✓ S5 DRY_RUN reroutes to TEST_INBOX, msg_id', s5.msg_id);
+
+// --- partner joins at +8h → clock cancelled, trial pending
+row = step(row, payload('partner_joined', 'u_p', t0 + 8 * H));
+assert.equal(row.status, 'seated'); assert.equal(row.next_action, ''); assert.ok(JSON.parse(row.offer_flags).trial_pending);
+assert.equal(run('w5_due_nudges.js', { items: [{ ...row, next_action: 'nudge_2', next_action_at: iso(t0) }] }).length, 0);
+console.log('✓ partner_joined → seated, nudges cancelled, hours_to_seat', row.hours_to_seat);
+
+// --- W6 welcome
+const w6 = run('w6_welcome.js', { json: { event: {}, place: row } }).json;
+assert.match(w6.message.text, /150 Stitches, Soultied's little currency/);
+const s1w = run('s1_hard_rules.js', { json: { text: w6.message.text, channel: 'email', first_stitches: true } }).json;
+assert.equal(s1w.hard_pass, true, s1w.hard_reasons.join()); console.log('✓ W6 welcome passes S1 hard rules');
+row = { ...row, ...w6.update };
+assert.equal(run('w6_welcome.js', { json: { place: row } }).json.skip, true); console.log('✓ W6 welcome only once');
+
+// --- W7 plan
+const w7 = run('w7_first_week.js', { json: { place: row } }).json;
+console.log('✓ W7 movie night', w7.movie_night_utc, 'both in 7-11 PM:', w7.both_in_window);
+console.log('   ', w7.messages.builder.text.split('\n')[4]);
+console.log('   ', w7.messages.partner.text.split('\n')[4]);
+assert.match(w7.messages.builder.ics, /BEGIN:VEVENT/);
+
+// --- letters: trial unlock only when both open
+row = step(row, payload('letter_opened', 'u_p', t0 + 8.1 * H));
+let tu = run('w6b_trial_unlock.js', { json: { place: row } }).json;
+assert.equal(tu.unlock, false); console.log('✓ W6b one letter only →', tu.reason);
+row = step(row, payload('letter_opened', 'u_b', t0 + 9 * H));
+tu = run('w6b_trial_unlock.js', { json: { place: row } }).json;
+assert.equal(tu.unlock, true); console.log('✓ W6b both letters → trial on:', tu.message.text.split('\n')[0]);
+row = { ...row, ...tu.update };
+
+// --- W9 limit: in trial → skip; off trial → bonus night + housewarming
+let w9 = run('w9_limit_offer.js', { json: { event: { props: { feature: 'movie_night' }, user_id: 'u_b' }, place: row } }).json;
+assert.equal(w9.skip, true); console.log('✓ W9 during trial → skip');
+row = { ...row, plus_status: '', trial_until: '' };
+row = step(row, payload('limit_reached', 'u_b', Date.now() - 60e3, { feature: 'movie_night' }));
+w9 = run('w9_limit_offer.js', { json: { event: { props: { feature: 'movie_night' }, user_id: 'u_b', country: 'IN' }, place: row } }).json;
+assert.deepEqual(w9.codes_needed, ['bonus_night', 'housewarming']);
+// codes are filled in (S4) before the brand check runs
+const filled = w9.message.text.replace('{{BONUS_NIGHT}}', 'BN-7K2Q9M').replace('{{HOUSEWARMING}}', 'HW-4T8P2X');
+const s1l = run('s1_hard_rules.js', { json: { text: filled, channel: 'email' } }).json;
+assert.equal(s1l.hard_pass, true, s1l.hard_reasons.join());
+console.log('✓ W9 first limit → bonus night + housewarming, audience', w9.audience);
+console.log('   ', w9.message.text.split('\n\n')[1]);
+row = { ...row, ...w9.update };
+w9 = run('w9_limit_offer.js', { json: { event: { props: { feature: 'escape_room' }, user_id: 'u_b' }, place: row } }).json;
+assert.deepEqual(w9.codes_needed, []); console.log('✓ W9 later limit → price only, no second bonus night');
+
+// --- W8 quiet watch on an old couple
+const old = { ...row, status: 'first_week', partner_joined_at: iso(Date.now() - 9 * 24 * H), builder_letter_at: iso(Date.now() - 5 * 24 * H), partner_letter_at: iso(Date.now() - 5 * 24 * H), last_letter_both_at: iso(Date.now() - 5 * 24 * H), offer_flags: '{"both_day1":true}' };
+let w8 = run('w8_quiet_watch.js', { items: [old] });
+assert.equal(w8[0].json.action, 'quiet_nudge'); console.log('✓ W8 neither active 3 days in week 2 → quiet_nudge to both');
+const oneSided = { ...old, builder_letter_at: iso(Date.now() - 2 * H) };
+w8 = run('w8_quiet_watch.js', { items: [oneSided] });
+assert.equal(w8[0].json.action, 'one_sided'); assert.equal(w8[0].json.audience, 'builder'); console.log('✓ W8 one-sided → prompt the active one only:', w8[0].json.message.text.split(';')[0]);
+
+// --- W14
+const w14 = run('w14_parse_callback.js', { json: { callback_query: { id: 'cq1', data: 'approve:pl_test:W1:reply:public', from: { id: 111, username: 'founder' }, message: { chat: { id: 5 } } } } }).json;
+assert.equal(w14.action, 'approve'); assert.equal(w14.msg_id, 'pl_test:W1:reply:public');
+assert.equal(run('w14_parse_callback.js', { json: { callback_query: { data: 'approve:x', from: { id: 999 } } } }).json.action, 'not_allowed');
+console.log('✓ W14 whitelisted approve parsed; stranger → not_allowed');
+
+// --- W4 invite: Gemini failure falls back to the template; S1 passes on the whole message
+const w4p = run('w4_invite_prompt.js', { json: { event: { props: {} }, place: row } }).json;
+assert.ok(w4p.gemini_body.contents[0].parts[0].text.includes('Biscuit'));
+const w4 = run('w4_pick_invite.js', { json: { error: 'quota' }, nodes: { 'Invite prompt': w4p } }).json;
+assert.ok(w4.message.forward_text.includes('/?join=pl_test'));
+const s1i = run('s1_hard_rules.js', { json: w4 }).json;
+assert.equal(s1i.hard_pass, true, s1i.hard_reasons.join()); console.log('✓ W4 fallback invite + link passes S1:', w4.message.forward_text.slice(0, 70) + '…');
+const w4ok = run('w4_pick_invite.js', { json: gem('{"options":["Rohan, I made us a little place and the fire is on. Biscuit the cat is waiting for you to name him.","Saved you a seat by the fire. Come answer one small question with me?","Our tiny room is ready. I answered today\'s question; yours unlocks mine."]}'), nodes: { 'Invite prompt': w4p } }).json;
+const s1u = run('s1_hard_rules.js', { json: w4ok }).json;
+assert.equal(s1u.hard_pass, false); console.log('✓ W4 Gemini option saying "unlocks" is caught by S1:', s1u.hard_reasons[0]);
+
+// --- redraft → second pass; decide reads the named node
+const dec = run('s1_decide.js', { json: gem('{"pass":false,"reasons":["uses unlock"],"tone":"neutral"}'), nodes: { 'Hard rules': s1u } }).json;
+const red = run('take_redraft.js', { json: gem('{"text":"Here are three ways to invite Rohan.","forward_text":"Our tiny room is ready. Answer today\'s question to see mine."}'), nodes: { Decide: dec } }).json;
+assert.equal(red.message.redrafted, true); assert.ok(!/unlock/i.test(red.message.forward_text));
+assert.equal(run('s1_hard_rules.js', { json: red }).json.hard_pass, true); console.log('✓ redraft replaces text and passes the second hard-rules check');
+
+// --- fill codes
+const lo = run('w9_limit_offer.js', { json: { event: { props: { feature: 'movie_night' }, user_id: 'u_b' }, place: { ...row, offer_flags: '{}', builder_country: 'IN' } } }).json;
+const fc = run('fill_codes.js', { items: [{ code: 'BN-7K2Q9M', type: 'bonus_night' }, { code: 'HW-4T8P2X', type: 'housewarming' }], nodes: { 'Limit offer': lo } });
+assert.ok(fc[0].json.message.text.includes('BN-7K2Q9M') && fc[0].json.message.text.includes('HW-4T8P2X'));
+assert.throws(() => run('fill_codes.js', { items: [{ code: 'BN-7K2Q9M', type: 'bonus_night' }], nodes: { 'Limit offer': lo } }));
+console.log('✓ fill_codes fills both codes, throws if the vault ran out');
+
+// --- W12 once
+const wb = run('w12_winback.js', { json: { place: old } }).json;
+assert.equal(wb.audience, 'both'); assert.equal(run('w12_winback.js', { json: { place: { ...old, ...wb.update } } }).json.skip, true);
+console.log('✓ W12 win-back once:', wb.message.text.split('.')[0]);
+
+// --- Telegram Start link → curated welcome
+const st = run('w14_parse_callback.js', { json: { message: { text: '/start pl_9yd8tonmsh-b', chat: { id: 555 }, from: { id: 555, first_name: 'Aanya' } } } }).json;
+assert.equal(st.action, 'start'); assert.equal(st.role, 'builder'); assert.equal(st.place_id, 'pl_9yd8tonmsh'); assert.equal(st.chat_id, '555');
+assert.equal(run('w14_parse_callback.js', { json: { message: { text: 'hi', chat: { id: 9 }, from: { id: 9 } } } }).json.action, 'not_allowed');
+const notJoined = { ...beforeNudge, builder_telegram_ok: 'TRUE', gift_deadline: iso(Date.now() + 20 * H) };
+const wp = run('w14_tg_welcome.js', { json: notJoined, nodes: { 'Parse button': st } }).json;
+assert.ok(wp.gemini_body.contents[0].parts[0].text.includes('Rohan')); assert.match(wp.fallback, /seat is saved/);
+const pn = run('w14_pick_note.js', { json: gem('{"note":"Hi Aanya, your room is ready and Rohan\'s seat is warm by the fire. Answer today\'s letter tonight so it\'s waiting for him."}'), nodes: { 'Welcome note prompt': wp } }).json;
+assert.equal(pn.outbox_row.brand_check, 'pass'); assert.equal(pn.update.builder_tg_chat, '555');
+const pf = run('w14_pick_note.js', { json: gem('{"note":"Unlock premium engagement now!!"}'), nodes: { 'Welcome note prompt': wp } }).json;
+assert.ok(pf.note.startsWith(wp.fallback) && pf.note.includes('/?join=')); console.log('✓ Start link parsed, curated note picked, hype note replaced by the fallback:', pf.note.slice(0, 60) + '…');
+const m2 = step({ ...row }, payload('signed_up', 'u_b', Date.now(), { phone: '+919876543210', telegram_ok: true }));
+assert.equal(m2.builder_phone, "'+919876543210"); assert.equal(m2.builder_telegram_ok, true); console.log('✓ W0 stores phone and Telegram choice');
+
+// --- plain /start → share contact → match by phone → welcome with invite link
+assert.equal(run('w14_parse_callback.js', { json: { message: { text: '/start', chat: { id: 7 }, from: { id: 7, first_name: 'Alok' } } } }).json.action, 'hello');
+const ct = run('w14_parse_callback.js', { json: { message: { contact: { phone_number: '919876543210', user_id: 7 }, chat: { id: 7 }, from: { id: 7, first_name: 'Alok' } } } }).json;
+assert.equal(ct.action, 'contact');
+assert.equal(run('w14_parse_callback.js', { json: { message: { contact: { phone_number: '911111111111', user_id: 99 }, chat: { id: 7 }, from: { id: 7 } } } }).json.action, 'contact_other');
+const rooms = [{ place_id: 'pl_other', builder_phone: '+911111111111', updated_at: '1' }, { ...beforeNudge, builder_phone: "+91 98765 43210", builder_telegram_ok: 'TRUE', updated_at: '2' }];
+const mp = run('w14_match_phone.js', { items: rooms, nodes: { 'Parse button': ct } });
+assert.equal(mp[0].json.matched, true); assert.equal(mp[0].json._who.place_id, 'pl_test'); assert.equal(mp[0].json._who.chat_id, '7');
+assert.equal(run('w14_match_phone.js', { items: rooms, nodes: { 'Parse button': { ...ct, phone: '910000000000' } } })[0].json.matched, false);
+const wp2 = run('w14_tg_welcome.js', { json: mp[0].json, nodes: { 'Parse button': ct } }).json;
+assert.ok(wp2.invite_link.includes('join=pl_test')); assert.equal(wp2.chat_id, '7');
+const pn2 = run('w14_pick_note.js', { json: gem('{"note":"Hi Aanya, your little room is ready and the fire is going. Rohan\'s seat is saved right next to you. Send him his invite tonight."}'), nodes: { 'Welcome note prompt': wp2 } }).json;
+assert.ok(pn2.note.includes('/?join=pl_test')); console.log('✓ plain /start → own number shared → matched by phone → welcome ends with the invite link');
+
+// --- W15
+const w15 = run('w15_scoreboard.js', { items: [row, old, { place_id: 'p3', source: 'producthunt', status: 'invite_shared', invite_shared_at: iso(t0), cohort: 'A' }] });
+console.log('✓ W15\n' + w15[0].json.text);
+console.log('\nAll Code-node checks passed.');

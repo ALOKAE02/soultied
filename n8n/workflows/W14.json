@@ -1,0 +1,2055 @@
+{
+ "name": "W14 Telegram approvals",
+ "nodes": [
+  {
+   "id": "n3s-jl8uykkn",
+   "name": "Telegram Trigger",
+   "type": "n8n-nodes-base.telegramTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "updates": [
+     "callback_query",
+     "message"
+    ],
+    "additionalFields": {}
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   },
+   "webhookId": "n3r-2wt9o6j6"
+  },
+  {
+   "id": "n3t-azh88v5a",
+   "name": "Parse button",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W14 · node \"Parse button\"  (Code node, Mode: Run Once for Each Item) — after the Telegram Trigger.\n// Handles button presses (callback_query \"approve:<msg_id>\") and edited text replies (\"edit <msg_id>: new text\").\n// Settings: TELEGRAM_APPROVERS = comma-separated Telegram user ids allowed to approve.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst allowed = String(ENV.TELEGRAM_APPROVERS || '').split(',').map(s => s.trim()).filter(Boolean);\nconst cq = $json.callback_query;\nconst msg = $json.message;\n// a couple member tapped their personal Start link on the site: \"/start <place_id>-b\" (builder) or \"-p\" (partner)\nconst start = !cq && String(msg?.text || '').match(/^\\/start\\s+([A-Za-z0-9_]{3,60})-(b|p)\\s*$/);\nif (start) {\n  return { json: { allowed: true, action: 'start', place_id: start[1], role: start[2] === 'p' ? 'partner' : 'builder',\n    chat_id: String(msg.chat.id), tg_first_name: msg.from?.first_name || '', approved_at: new Date().toISOString() } };\n}\n// plain \"/start\" (Telegram Web often drops the link's id): the bot asks them to share their number\nif (!cq && /^\\/start\\s*$/.test(String(msg?.text || ''))) {\n  return { json: { allowed: true, action: 'hello', chat_id: String(msg.chat.id), tg_first_name: msg.from?.first_name || '', approved_at: new Date().toISOString() } };\n}\n// they tapped \"Share my number\": only accept their OWN contact card, so nobody can look up someone else's room\nif (!cq && msg?.contact) {\n  const own = String(msg.contact.user_id || '') === String(msg.from?.id || '');\n  return { json: { allowed: true, action: own ? 'contact' : 'contact_other', phone: String(msg.contact.phone_number || ''),\n    chat_id: String(msg.chat.id), tg_first_name: msg.from?.first_name || '', approved_at: new Date().toISOString() } };\n}\nconst from = cq ? cq.from : msg?.from;\nconst ok = from && allowed.includes(String(from.id));\nlet action = 'ignore', msg_id = '', text = '';\nif (cq) {\n  [action, msg_id] = String(cq.data || '').split(/:(.+)/);\n} else if (msg?.text) {\n  const m = msg.text.match(/^edit\\s+(\\S+?):\\s*([\\s\\S]+)/i);\n  if (m) { action = 'edit'; msg_id = m[1]; text = m[2].trim(); }\n}\nreturn {\n  json: {\n    allowed: !!ok,\n    action: ok ? action : 'not_allowed',\n    msg_id,\n    edited_text: text,\n    approver: from ? (from.username || String(from.id)) : '',\n    approved_at: new Date().toISOString(),\n    callback_query_id: cq?.id || '',\n    chat_id: cq?.message?.chat?.id || msg?.chat?.id || '',\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n3u-l6helxkw",
+   "name": "Action",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "expression",
+    "numberOutputs": 7,
+    "output": "={{ (i => i < 0 ? 6 : i)([\"approve\",\"reject\",\"edit\",\"start\",\"hello\",\"contact\"].indexOf($json.action)) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "n3v-tfs2in22",
+   "name": "Find draft",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    720,
+    -180
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "msg_id",
+       "lookupValue": "={{ $json.msg_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n3x-f4coepdw",
+   "name": "Public?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    -180
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n3w-66b78qwz",
+       "leftValue": "={{ $json.audience }}",
+       "rightValue": "public",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n3y-7ok1cd3r",
+   "name": "Approved to post",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    -360
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const p = $('Parse button').item.json;\nreturn { json: { msg_id: p.msg_id, status: 'approved_to_post', approver: p.approver, approved_at: p.approved_at } };"
+   }
+  },
+  {
+   "id": "n3z-7v8spjwu",
+   "name": "Approved email",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    -180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const p = $('Parse button').item.json;\nreturn { json: { msg_id: p.msg_id, status: 'approved', approver: p.approver, approved_at: p.approved_at } };"
+   }
+  },
+  {
+   "id": "n40-qbmbibbw",
+   "name": "Save decision",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1440,
+    -180
+   ],
+   "parameters": {
+    "operation": "update",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "msg_id"
+     ],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n41-1bl429lr",
+   "name": "Rebuild message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "const row = $('Find draft').item.json;\nif (row.audience === 'public') return [];\nlet payload = {}; try { payload = JSON.parse(row.payload_json || '{}'); } catch { return []; }\nreturn [{ json: { ...payload, brand_check: 'approved_by_person' } }];"
+   }
+  },
+  {
+   "id": "n42-5ktoo1uz",
+   "name": "Consent gate",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "// S2 · Consent and quiet-hours gate  (Code node in Deliver and W14, Mode: Run Once for All Items, because it returns one item per recipient)\n// Input $json: { place: <places row>, audience: 'builder'|'partner'|'both', type: <message type>, message: {...} }\n// Output: one item per recipient = the message + { who, email, name, tz, decision: 'send_now'|'send_at'|'skip', send_at, reason }\n// Settings: QUIET_HOURS_OFF=true skips the 9 AM to 9:30 PM rule (only for recording the demo at night).\n// Caps: callers pass `place` as it was BEFORE this message (nudges_sent, offer_flags.sent), so n already sent\n// means this one is number n+1 and is allowed while n < cap.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst CAPS = { seat_nudge: 3, seat_rescue: 1, quiet_nudge: 1, one_sided: 1, win_back: 1, date_night: 1, bonus_night: 1 };\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\nconst SEATED = ['seated', 'first_week', 'habit', 'active', 'trial', 'plus', 'quiet', 'won_back'];\nconst out = [];\nfor (const input of $input.all().map(i => i.json)) {\nconst { place, audience, type, message = {} } = input;\nconst flags = (() => { try { return JSON.parse(place.offer_flags || '{}'); } catch { return {}; } })();\nconst sent = { ...(flags.sent || {}) };\nif (type === 'seat_nudge' || type === 'seat_rescue') sent.seat_nudge = Number(place.nudges_sent || 0);\n\nfunction localMinutes(date, tz) {\n  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);\n  const h = +parts.find(p => p.type === 'hour').value, m = +parts.find(p => p.type === 'minute').value;\n  return h * 60 + m;\n}\nfunction nextWindow(tz, now = new Date()) {\n  const START = 9 * 60, END = 21 * 60 + 30;\n  const mins = localMinutes(now, tz);\n  if (ENV.QUIET_HOURS_OFF === 'true' || (mins >= START && mins <= END)) return null;\n  const wait = mins < START ? START - mins : 24 * 60 - mins + START;\n  return new Date(now.getTime() + wait * 60e3).toISOString();\n}\n\nconst who = audience === 'both' ? ['builder', 'partner'] : [audience];\nfor (const w of who) {\n  const pre = w + '_';\n  const consent = w === 'builder' ? toBool(place.consent_email) : toBool(place.partner_consent_email);\n  const r = { ...message, brand_check: input.brand_check || 'pass', place_id: place.place_id, who: w, email: place[pre + 'email'] || '', name: place[pre + 'name'] || '', tz: place[pre + 'tz'] || 'Asia/Kolkata', type };\n  if (w === 'partner' && !SEATED.includes(place.status)) out.push({ ...r, decision: 'skip', reason: 'partner_not_seated' });\n  else if (!consent) out.push({ ...r, decision: 'skip', reason: 'skipped_no_consent' });\n  else if (!r.email) out.push({ ...r, decision: 'skip', reason: 'no_email' });\n  else if (CAPS[type] !== undefined && (sent[type] || 0) >= CAPS[type]) out.push({ ...r, decision: 'skip', reason: 'cap_reached' });\n  else {\n    const at = nextWindow(r.tz);\n    out.push({ ...r, decision: at ? 'send_at' : 'send_now', send_at: at || '', reason: at ? 'quiet_hours' : '' });\n  }\n}\n}\nreturn out.map(json => ({ json }));\n"
+   }
+  },
+  {
+   "id": "n44-j35k0n05",
+   "name": "Send now?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2160,
+    -180
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n43-aqu34j40",
+       "leftValue": "={{ $json.decision }}",
+       "rightValue": "send_now",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n45-4hibujdq",
+   "name": "Send (S5)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    2400,
+    -180
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_S5__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "n46-3ceqpuqm",
+   "name": "Rejected",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const p = $('Parse button').item.json;\nreturn { json: { msg_id: p.msg_id, status: 'rejected', approver: p.approver, approved_at: p.approved_at } };"
+   }
+  },
+  {
+   "id": "n47-dh4izo4s",
+   "name": "Save rejection",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    180
+   ],
+   "parameters": {
+    "operation": "update",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "msg_id"
+     ],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n48-rvjqtqxr",
+   "name": "Answer",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    1680,
+    180
+   ],
+   "parameters": {
+    "resource": "callback",
+    "queryId": "={{ $('Parse button').item.json.callback_query_id }}",
+    "additionalFields": {
+     "text": "={{ $('Parse button').item.json.action === 'approve' ? 'Approved. Public replies: post it by hand from your own account.' : $('Parse button').item.json.action === 'reject' ? 'Rejected.' : 'Reply with: edit <msg_id>: your new text' }}"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  },
+  {
+   "id": "n49-rzfqo9eh",
+   "name": "Edited draft",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    360
+   ],
+   "parameters": {
+    "jsCode": "const p = $('Parse button').item.json;\nif (!p.edited_text) return [];\nreturn [{ json: { msg_id: p.msg_id, draft: p.edited_text, status: 'edited_by_person', approver: p.approver, approved_at: p.approved_at } }];"
+   }
+  },
+  {
+   "id": "n4a-qgpgjons",
+   "name": "Save edit",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    360
+   ],
+   "parameters": {
+    "operation": "update",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "msg_id"
+     ],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n4b-1dd1uehf",
+   "name": "Find place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    720,
+    720
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $json.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n4c-a6hxpvtg",
+   "name": "Welcome note prompt",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    720
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W14 · node \"Welcome note prompt\"  (Code node, Mode: Run Once for Each Item) — after \"Find place\".\n// Input $json: the `places` row for the person who pressed Start. Reads who they are from \"Parse button\".\n// Output: the place, who to write to, a Gemini request for a short curated note, and a written fallback.\n// who to write to: from the Start link (\"Parse button\") or from a phone match (\"Match phone\" adds _who)\nconst r = $json || {};\nconst s = r._who || $('Parse button').item.json;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst role = s.role, other = role === 'builder' ? 'partner' : 'builder';\nconst me = first(r[role + '_name']) || s.tg_first_name || 'there';\nconst them = first(r[other + '_name'] || r.partner_name) || 'your person';\nconst tz = r[role + '_tz'] || 'Asia/Kolkata';\nconst QUESTIONS = ['Sing in the shower, or dance in the kitchen?', 'Surprises for you?', 'Our perfect lazy Sunday starts with…',\n  'What would you cook for me first?', 'The first thing we do when we see each other again?', 'Pick a little ritual for us', 'Which room would you decorate first?'];\nconst q = QUESTIONS[Math.floor(Date.now() / 864e5) % QUESTIONS.length];\nconst seated = !!r.partner_joined_at;\nconst giftOpen = !seated && r.gift_deadline && Date.parse(r.gift_deadline) > Date.now();\nconst deadline = giftOpen ? new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(r.gift_deadline)) : '';\nconst found = !!r.place_id;\n// the builder's note ends with a nudge to invite their partner, with the partner's own join link\nconst SITE = (() => { try { const v = $vars.SITE_URL; if (v) return String(v); } catch { /* no Variables */ } return 'https://alokae02.github.io/soultied'; })();\nconst inviteLink = role === 'builder' && !seated && found\n  ? `${SITE}/?join=${encodeURIComponent(r.place_id)}&from=${encodeURIComponent(me)}&pn=${encodeURIComponent(them)}&src=telegram` : '';\nconst wantsIt = String(r[role + '_telegram_ok'] ?? 'true').toLowerCase() !== 'false';\n\nconst facts = [\n  `You are writing to ${me}.`,\n  seated ? `${me} and ${them} are both in their little room now.` : (role === 'builder' ? `${me} built the room and saved a seat for ${them}, who has not joined yet.` : `${me} just joined ${them}'s room.`),\n  `Today's question in their daily letter: \"${q}\".`,\n  r.builder_line && role === 'builder' ? `A line ${me} wrote for ${them}: \"${r.builder_line}\".` : '',\n  giftOpen ? `If ${them} joins by ${deadline} (${me}'s time), they both get 2 weeks of Plus. Mention this once, with the deadline.` : '',\n  seated ? 'They have 150 Stitches, Soultied\\'s little currency for decorating the room together.' : '',\n  'There is a cat called Biscuit on the rug who still needs a name.',\n].filter(Boolean).join(' ');\n\nconst prompt = `Write a short Telegram welcome note from Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. No hype, no urgency words, no \"unlock\", no exclamation marks in a row, at most one emoji.\nUse only these facts: ${facts}\n${inviteLink ? `End by warmly nudging ${me} to send ${them} their invite now (the link is added after your note, so do not write a link).` : 'End with one small, concrete thing to do tonight.'} Under 420 characters. Plain text, no markdown.\nReturn ONLY JSON {\"note\": string}.`;\n\nconst fallback = seated\n  ? `Hi ${me}, you're both home. Biscuit is on the rug, the fire is going, and today's letter asks: \"${q}\" Open it tonight and you'll see ${them}'s answer once you've both replied.`\n  : role === 'builder'\n    ? `Hi ${me}, your little room is ready and ${them}'s seat is saved by the fire.${giftOpen ? ` If ${them} joins by ${deadline} your time, you both get 2 weeks of Plus.` : ''} Today's letter asks: \"${q}\" Answer it tonight so it's waiting for ${them}.`\n    : `Hi ${me}, welcome in. ${them} saved you the seat by the fire. Today's letter asks: \"${q}\" Answer it and you'll see what ${them} picked.`;\n\nreturn {\n  json: {\n    found, wants_it: wantsIt, place_id: s.place_id, role, chat_id: s.chat_id, fallback, invite_link: inviteLink, partner_first: them,\n    gemini_body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.8 } },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n4d-vb1f5e6a",
+   "name": "Gemini note",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1200,
+    720
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.gemini_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "n4e-7q3zg3uj",
+   "name": "Pick note",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    720
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W14 · node \"Pick note\"  (Code node, Mode: Run Once for Each Item) — after the Gemini call.\n// Uses Gemini's note only if it parses and passes the hard brand rules; otherwise the written fallback.\n// Output: the note to send, plus the place update and outbox row.\nconst base = $('Welcome note prompt').item.json;\nconst BANNED = ['unlock', 'limited time', 'hurry', 'act now', 'last chance', \"don't miss\", 'premium engagement', 'revolution'];\nlet note = '', source = 'fallback';\ntry {\n  const j = JSON.parse(($json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim());\n  const t = String(j.note || '').trim();\n  const bad = BANNED.some(w => t.toLowerCase().includes(w)) || /!{2,}/.test(t) || t.length < 40 || t.length > 600;\n  if (!bad) { note = t; source = 'gemini'; }\n} catch { /* fallback */ }\nif (!note) note = base.fallback;\nif (!base.wants_it) { note = \"You're connected. We'll only write to you here about your place, and you can stop it any time by blocking the bot.\"; source = 'minimal'; }\nelse if (base.invite_link) note += `\\n\\nSend ${base.partner_first} this, from your own chat:\\n${base.invite_link}`;\nreturn {\n  json: {\n    chat_id: base.chat_id,\n    note,\n    update: { place_id: base.place_id, [base.role + '_tg_chat']: base.chat_id },\n    outbox_row: { msg_id: [base.place_id, 'W14', 'tg_welcome', base.role].join(':'), place_id: base.place_id, workflow: 'W14', audience: base.role,\n      channel: 'telegram', draft: note.slice(0, 1000), brand_check: source === 'gemini' ? 'pass' : source, status: 'sent', approver: 'user_started_bot',\n      approved_at: '', reason: 'user tapped Start link', sent_at: new Date().toISOString() },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n4f-rigy8eur",
+   "name": "Send note",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    1680,
+    720
+   ],
+   "parameters": {
+    "chatId": "={{ $json.chat_id }}",
+    "text": "={{ String($json.note).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  },
+  {
+   "id": "n4g-n986v0z1",
+   "name": "Note place update",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    540
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: $('Pick note').item.json.update };"
+   }
+  },
+  {
+   "id": "n4h-yvemryns",
+   "name": "Save chat id",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    2160,
+    540
+   ],
+   "parameters": {
+    "operation": "appendOrUpdate",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [
+      "place_id"
+     ],
+     "schema": [
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "source",
+       "displayName": "source",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "ref",
+       "displayName": "ref",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "cohort",
+       "displayName": "cohort",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "risk_score",
+       "displayName": "risk_score",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_user_id",
+       "displayName": "builder_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_name",
+       "displayName": "builder_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_email",
+       "displayName": "builder_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_country",
+       "displayName": "builder_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tz",
+       "displayName": "builder_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_device",
+       "displayName": "builder_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_line",
+       "displayName": "builder_line",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_email",
+       "displayName": "consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "consent_push",
+       "displayName": "consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_name",
+       "displayName": "partner_name",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_user_id",
+       "displayName": "partner_user_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_email",
+       "displayName": "partner_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_country",
+       "displayName": "partner_country",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tz",
+       "displayName": "partner_tz",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_device",
+       "displayName": "partner_device",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_email",
+       "displayName": "partner_consent_email",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_consent_push",
+       "displayName": "partner_consent_push",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "created_at",
+       "displayName": "created_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "invite_shared_at",
+       "displayName": "invite_shared_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "gift_deadline",
+       "displayName": "gift_deadline",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_joined_at",
+       "displayName": "partner_joined_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "hours_to_seat",
+       "displayName": "hours_to_seat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_at",
+       "displayName": "builder_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_at",
+       "displayName": "partner_letter_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_letter_both_at",
+       "displayName": "last_letter_both_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_nights_month",
+       "displayName": "movie_nights_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "movie_month",
+       "displayName": "movie_month",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "limit_hits",
+       "displayName": "limit_hits",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "plus_status",
+       "displayName": "plus_status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "trial_until",
+       "displayName": "trial_until",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "offer_flags",
+       "displayName": "offer_flags",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "nudges_sent",
+       "displayName": "nudges_sent",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action",
+       "displayName": "next_action",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "next_action_at",
+       "displayName": "next_action_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "tz_flag",
+       "displayName": "tz_flag",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event",
+       "displayName": "last_event",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "last_event_at",
+       "displayName": "last_event_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "updated_at",
+       "displayName": "updated_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_phone",
+       "displayName": "builder_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_telegram_ok",
+       "displayName": "builder_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_tg_chat",
+       "displayName": "builder_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_phone",
+       "displayName": "partner_phone",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_telegram_ok",
+       "displayName": "partner_telegram_ok",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_tg_chat",
+       "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n4i-wgy10rsh",
+   "name": "Note outbox row",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1920,
+    900
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "return { json: $('Pick note').item.json.outbox_row };"
+   }
+  },
+  {
+   "id": "n4j-z3okcba3",
+   "name": "Log note",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    2160,
+    900
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n4k-q953o4ca",
+   "name": "Ask for number",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    720,
+    1080
+   ],
+   "parameters": {
+    "chatId": "={{ $json.chat_id }}",
+    "text": "={{ 'Hi ' + ($json.tg_first_name || 'there') + ', welcome to Soultied. To find your little room, tap the button below to share your number. We only use it to match the one you typed when you built your place.' }}",
+    "replyMarkup": "replyKeyboard",
+    "replyKeyboard": {
+     "rows": [
+      {
+       "row": {
+        "buttons": [
+         {
+          "text": "📱 Share my number",
+          "additionalFields": {
+           "request_contact": true
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "replyKeyboardOptions": {
+     "resize_keyboard": true,
+     "one_time_keyboard": true
+    },
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  },
+  {
+   "id": "n4l-f8qry8ws",
+   "name": "All places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    720,
+    1260
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n4m-tm59mb4n",
+   "name": "Match phone",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    960,
+    1260
+   ],
+   "parameters": {
+    "jsCode": "// W14 · node \"Match phone\"  (Code node, Mode: Run Once for All Items) — after \"All places\" (every `places` row).\n// Finds the room whose builder or partner phone matches the number Telegram just shared (their own, verified by Telegram).\n// Compares the last 10 digits, so \"+91 98765 43210\", \"919876543210\" and \"09876543210\" all match.\n// Output: the matched `places` row plus _who (who to write to), or a not-found item.\nconst s = $('Parse button').first().json;\nconst tail = v => String(v ?? '').replace(/\\D/g, '').slice(-10);\nconst want = tail(s.phone);\nlet hit = null;\nfor (const { json: r } of $input.all()) {\n  if (!r.place_id || want.length < 8) continue;\n  for (const role of ['builder', 'partner']) {\n    if (tail(r[role + '_phone']) === want) {\n      // the most recently updated room wins if one number signed up twice\n      if (!hit || String(r.updated_at) > String(hit.row.updated_at)) hit = { row: r, role };\n    }\n  }\n}\nif (!hit) return [{ json: { matched: false, chat_id: s.chat_id, tg_first_name: s.tg_first_name } }];\nreturn [{ json: { ...hit.row, matched: true, _who: { place_id: hit.row.place_id, role: hit.role, chat_id: s.chat_id, tg_first_name: s.tg_first_name } } }];\n"
+   }
+  },
+  {
+   "id": "n4o-xgp5uz9f",
+   "name": "Found room?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1200,
+    1260
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n4n-nv5cuz33",
+       "leftValue": "={{ $json.matched }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n4p-pksg4tng",
+   "name": "No room found",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    1440,
+    1440
+   ],
+   "parameters": {
+    "chatId": "={{ $json.chat_id }}",
+    "text": "I couldn't find a room with that number yet. Build your place at Soultied with this same number, then tap Start here again.",
+    "additionalFields": {
+     "appendAttribution": false
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Telegram Trigger": {
+   "main": [
+    [
+     {
+      "node": "Parse button",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Parse button": {
+   "main": [
+    [
+     {
+      "node": "Action",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Action": {
+   "main": [
+    [
+     {
+      "node": "Find draft",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Rejected",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Edited draft",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Find place",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Ask for number",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "All places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find place": {
+   "main": [
+    [
+     {
+      "node": "Welcome note prompt",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Welcome note prompt": {
+   "main": [
+    [
+     {
+      "node": "Gemini note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini note": {
+   "main": [
+    [
+     {
+      "node": "Pick note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pick note": {
+   "main": [
+    [
+     {
+      "node": "Send note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send note": {
+   "main": [
+    [
+     {
+      "node": "Note place update",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Note outbox row",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Note place update": {
+   "main": [
+    [
+     {
+      "node": "Save chat id",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Note outbox row": {
+   "main": [
+    [
+     {
+      "node": "Log note",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "All places": {
+   "main": [
+    [
+     {
+      "node": "Match phone",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Match phone": {
+   "main": [
+    [
+     {
+      "node": "Found room?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Found room?": {
+   "main": [
+    [
+     {
+      "node": "Welcome note prompt",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "No room found",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find draft": {
+   "main": [
+    [
+     {
+      "node": "Public?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Public?": {
+   "main": [
+    [
+     {
+      "node": "Approved to post",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Approved email",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approved to post": {
+   "main": [
+    [
+     {
+      "node": "Save decision",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Approved email": {
+   "main": [
+    [
+     {
+      "node": "Save decision",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save decision": {
+   "main": [
+    [
+     {
+      "node": "Rebuild message",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Answer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Rebuild message": {
+   "main": [
+    [
+     {
+      "node": "Consent gate",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Consent gate": {
+   "main": [
+    [
+     {
+      "node": "Send now?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Send now?": {
+   "main": [
+    [
+     {
+      "node": "Send (S5)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Rejected": {
+   "main": [
+    [
+     {
+      "node": "Save rejection",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save rejection": {
+   "main": [
+    [
+     {
+      "node": "Answer",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Soultied: a little place for two</title>
+  <meta name="description" content="A cosy pixel home for long-distance couples: a shared room, a daily letter, games for two and movie nights." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23b8433a' d='M1 0h2v1H1zM4 0h2v1H4zM0 1h7v2H0zM1 3h5v1H1zM2 4h3v1H2zM3 5h1v1H3z'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="room" class="pixelated" aria-label="Your pixel room: a couch by the fire, a window with snow, a cat on the rug"></canvas>
+
+  <!-- top-edge menu, like the real room -->
+  <div id="menuZone" class="menu-zone" hidden>
+    <nav id="menu" class="px-box px-shadow menu" aria-label="Room menu"></nav>
+  </div>
+
+  <!-- bottom-left room hints -->
+  <div id="hud" class="hud" hidden></div>
+
+  <!-- centred cards: onboarding, panels -->
+  <div id="layer" class="layer"></div>
+
+  <!-- toast -->
+  <div id="toast" class="toast px-box" role="status" hidden></div>
+
+  <!-- demo drawer -->
+  <button id="demoBtn" class="px-btn px-btn--ink px-btn--small demo-btn" type="button" title="Webhook settings, event log and mock data">⚙ Demo</button>
+  <aside id="demo" class="demo px-box" hidden aria-label="Demo drawer"></aside>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

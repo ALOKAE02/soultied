@@ -1,0 +1,400 @@
+{
+ "name": "Delete my data",
+ "nodes": [
+  {
+   "id": "n5j-ksh511f8",
+   "name": "Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "soultied/delete",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "http://localhost:5173,https://alokae02.github.io"
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "UZvMih11a4R8FFgc",
+     "name": "Soultied secret"
+    }
+   },
+   "webhookId": "n5i-onsqkhpi"
+  },
+  {
+   "id": "n5k-95jf7182",
+   "name": "Respond",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, deleted: $json.body.place_id }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "n5l-jtsoumrv",
+   "name": "Find places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    480,
+    -180
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $('Webhook').item.json.body.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5m-zi9nbhwf",
+   "name": "Bottom-up places",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "return $input.all().filter(i => i.json.row_number).sort((a, b) => b.json.row_number - a.json.row_number);"
+   }
+  },
+  {
+   "id": "n5n-9kk4aj4y",
+   "name": "Delete places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    -180
+   ],
+   "parameters": {
+    "operation": "delete",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "toDelete": "rows",
+    "startIndex": "={{ $json.row_number }}",
+    "numberToDelete": 1
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5o-8nc5smnr",
+   "name": "Find events_log",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "events_log"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $('Webhook').item.json.body.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5p-uji7i5ci",
+   "name": "Bottom-up events_log",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "jsCode": "return $input.all().filter(i => i.json.row_number).sort((a, b) => b.json.row_number - a.json.row_number);"
+   }
+  },
+  {
+   "id": "n5q-qsgtnro6",
+   "name": "Delete events_log",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "operation": "delete",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "events_log"
+    },
+    "toDelete": "rows",
+    "startIndex": "={{ $json.row_number }}",
+    "numberToDelete": 1
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5r-oh1ieghg",
+   "name": "Find outbox",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    480,
+    180
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $('Webhook').item.json.body.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5s-1e19yhpg",
+   "name": "Bottom-up outbox",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    180
+   ],
+   "parameters": {
+    "jsCode": "return $input.all().filter(i => i.json.row_number).sort((a, b) => b.json.row_number - a.json.row_number);"
+   }
+  },
+  {
+   "id": "n5t-4iz7xpc0",
+   "name": "Delete outbox",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    180
+   ],
+   "parameters": {
+    "operation": "delete",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "toDelete": "rows",
+    "startIndex": "={{ $json.row_number }}",
+    "numberToDelete": 1
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Respond",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Respond": {
+   "main": [
+    [
+     {
+      "node": "Find places",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Find events_log",
+      "type": "main",
+      "index": 0
+     },
+     {
+      "node": "Find outbox",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find places": {
+   "main": [
+    [
+     {
+      "node": "Bottom-up places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Bottom-up places": {
+   "main": [
+    [
+     {
+      "node": "Delete places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find events_log": {
+   "main": [
+    [
+     {
+      "node": "Bottom-up events_log",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Bottom-up events_log": {
+   "main": [
+    [
+     {
+      "node": "Delete events_log",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find outbox": {
+   "main": [
+    [
+     {
+      "node": "Bottom-up outbox",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Bottom-up outbox": {
+   "main": [
+    [
+     {
+      "node": "Delete outbox",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

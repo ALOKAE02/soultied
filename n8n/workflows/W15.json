@@ -1,0 +1,198 @@
+{
+ "name": "W15 Scoreboard and memo",
+ "nodes": [
+  {
+   "id": "n5a-agdjto5u",
+   "name": "Mondays 9 AM",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    -180
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "weeks",
+       "triggerAtDay": [
+        1
+       ],
+       "triggerAtHour": 9
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "n5b-2z3cffbe",
+   "name": "Run by hand",
+   "type": "n8n-nodes-base.manualTrigger",
+   "typeVersion": 1,
+   "position": [
+    0,
+    180
+   ],
+   "parameters": {}
+  },
+  {
+   "id": "n5c-dj6mdoi4",
+   "name": "All places",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n5d-7s9hbd36",
+   "name": "Scoreboard",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// W15 · node \"Scoreboard\"  (Code node, Mode: Run Once for All Items) — Mondays 9 AM.\n// Input: every `places` row. Output: one item with a text table (for Telegram) and the numbers (for the Gemini memo).\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\nconst HR = 3600e3 / SPEED;\nconst rows = $input.all().map(i => i.json).filter(r => r.place_id);\nconst groups = {};\nconst add = (key, r) => {\n  const g = groups[key] = groups[key] || { places: 0, invited: 0, seat24: 0, seat48: 0, seat72: 0, seat7d: 0, week2: 0, trial: 0, plus: 0, referred: 0 };\n  g.places++;\n  if (r.invite_shared_at) g.invited++;\n  const h = r.partner_joined_at && r.invite_shared_at ? (Date.parse(r.partner_joined_at) - Date.parse(r.invite_shared_at)) / HR : null;\n  if (h !== null) { if (h <= 24) g.seat24++; if (h <= 48) g.seat48++; if (h <= 72) g.seat72++; if (h <= 168) g.seat7d++; }\n  if (['habit', 'active', 'plus', 'won_back'].includes(r.status)) g.week2++;\n  if (r.plus_status === 'trial') g.trial++;\n  if (r.plus_status === 'plus') g.plus++;\n  if (r.source === 'referral') g.referred++;\n};\nfor (const r of rows) { add('all', r); add('src:' + (r.source || 'direct'), r); add('cohort:' + (r.cohort || '?'), r); }\nconst pct = (a, b) => (b ? Math.round(100 * a / b) + '%' : '-');\nconst lines = Object.entries(groups).sort().map(([k, g]) =>\n  `${k.padEnd(18)} ${String(g.places).padStart(3)} places · seat 48h ${pct(g.seat48, g.invited).padStart(4)} · 7d ${pct(g.seat7d, g.invited).padStart(4)} · wk2 ${g.week2} · plus ${g.plus}`);\nconst text = `🏠 Soultied scoreboard\\nWhole couples, not sign-ups.\\n\\n${lines.join('\\n')}`;\nreturn [{ json: { text, groups, total: rows.length,\n  memo_body: {\n    contents: [{ role: 'user', parts: [{ text: `You write a 150-word Monday memo for Soultied's founder. Plain, warm, specific. Cover: what moved, which source made whole couples (seated within 72 h), three suggested actions, and the next invite A/B test. Numbers (JSON): ${JSON.stringify(groups)}` }] }],\n    generationConfig: { temperature: 0.4 },\n  } } }];\n"
+   }
+  },
+  {
+   "id": "n5e-xwwlcksy",
+   "name": "Gemini memo",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.memo_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "n5f-vmyvw60f",
+   "name": "Send to founder",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "chatId": "__CHAT_ID__",
+    "text": "={{ String($('Scoreboard').item.json.text + '\\n\\n' + ($json.candidates?.[0]?.content?.parts?.[0]?.text || '(memo unavailable)')).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Mondays 9 AM": {
+   "main": [
+    [
+     {
+      "node": "All places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run by hand": {
+   "main": [
+    [
+     {
+      "node": "All places",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "All places": {
+   "main": [
+    [
+     {
+      "node": "Scoreboard",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scoreboard": {
+   "main": [
+    [
+     {
+      "node": "Gemini memo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini memo": {
+   "main": [
+    [
+     {
+      "node": "Send to founder",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

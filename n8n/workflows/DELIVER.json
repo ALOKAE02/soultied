@@ -1,0 +1,1103 @@
+{
+ "name": "Deliver",
+ "nodes": [
+  {
+   "id": "nk-vkdtvcaw",
+   "name": "When Executed by Another Workflow",
+   "type": "n8n-nodes-base.executeWorkflowTrigger",
+   "typeVersion": 1.1,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "inputSource": "passthrough"
+   }
+  },
+  {
+   "id": "nl-jde8ly0g",
+   "name": "Hard rules",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// S1 · node \"Hard rules\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { place, audience, type, message: { text, forward_text?, channel, first_stitches? } }\n//          or a bare { text, channel } (W1 public replies).\n// Output: the input plus { hard_pass, hard_reasons[] } and a ready Gemini critic request body.\nconst BANNED = ['unlock', 'revolutionis', 'revolutioniz', 'premium engagement', 'limited time', 'hurry', 'act now',\n  'last chance', \"don't miss\", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw'];\nconst LIMITS = { whatsapp: 300, reply: 900, email: 1500, post: 2200 };\nconst msg = $json.message || $json;\nconst channel = msg.channel || 'email';\nconst text = String(msg.text || '');\nconst fwd = String(msg.forward_text || '');\nconst all = [text, fwd].filter(Boolean).join('\\n\\n');\nconst lower = all.toLowerCase();\nconst reasons = [];\nfor (const w of BANNED) if (lower.includes(w)) reasons.push(`uses \"${w}\"`);\nif (text.length > (LIMITS[channel] || 1500)) reasons.push(`too long for ${channel}: ${text.length}/${LIMITS[channel] || 1500}`);\nif (fwd.length > LIMITS.whatsapp) reasons.push(`forward text too long for WhatsApp: ${fwd.length}/300`);\nif (msg.first_stitches && /stitches/i.test(all) && !/(currency|decorat)/i.test(all)) reasons.push('first mention of Stitches must say what they are');\nif (/after dark/i.test(all) && !/(opt|grown-up|just for you two)/i.test(all)) reasons.push('\"After dark\" needs a gentle explanation');\nif (/(aanya|rohan)\\s+(said|says|loved|told us)/i.test(all) && channel === 'post') reasons.push('Aanya and Rohan are demo characters; no testimonial claims');\nif (/!{2,}|\\b[A-Z]{5,}\\b/.test(all.replace(/\\b[A-Z]{2}-[A-Z0-9]{6}\\b/g, ''))) reasons.push('shouting (!! or ALL CAPS)');\n\nconst prompt = `You check copy for Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. Never pushy, never guilt-tripping, no fake urgency, no hype words.\nReturn ONLY JSON: {\"pass\": boolean, \"reasons\": string[], \"tone\": \"cosy\"|\"neutral\"|\"pushy\"|\"guilty\"}.\nFail if the tone is pushy or guilty, if it pressures the reader, or if it promises something not stated.\nCopy (channel: ${channel}):\n\"\"\"${all}\"\"\"`;\n\nreturn {\n  json: {\n    ...$json,\n    hard_pass: reasons.length === 0,\n    hard_reasons: reasons,\n    gemini_body: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },\n    },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "nm-k3laoawm",
+   "name": "Gemini critic",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.gemini_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "nn-gjkvnypb",
+   "name": "Decide",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// S1 · node \"Decide\"  (Code node, Mode: Run Once for Each Item) — runs after the \"Gemini critic\" HTTP Request.\n// Input $json: the Gemini generateContent response. Reads the draft from the node named in HARD_RULES_NODE.\n// Rule: strict JSON or it is a fail. A parse failure is never a pass.\nconst HARD_RULES_NODE = 'Hard rules'; // in the second pass after a redraft, change this to 'Hard rules 2'\nconst draft = $(HARD_RULES_NODE).item.json;\nconst msg = draft.message || draft;\nlet ai = null, parse_error = '';\ntry {\n  const txt = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  const j = JSON.parse(txt.replace(/^```json\\s*|```$/g, '').trim());\n  if (typeof j.pass !== 'boolean' || !Array.isArray(j.reasons) || !['cosy', 'neutral', 'pushy', 'guilty'].includes(j.tone)) throw new Error('bad shape');\n  ai = j;\n} catch (e) { parse_error = String(e.message || e); }\n\nconst aiPass = !!ai && ai.pass && ['cosy', 'neutral'].includes(ai.tone);\nconst pass = draft.hard_pass && aiPass;\nconst reasons = [...draft.hard_reasons, ...(ai ? ai.reasons : [`critic output unreadable: ${parse_error}`])];\nconst { gemini_body, hard_pass, hard_reasons, ...rest } = draft;\nconst limit = ({ whatsapp: 300, reply: 900, email: 1500, post: 2200 })[msg.channel] || 1500;\nreturn {\n  json: {\n    ...rest,\n    brand_check: pass ? 'pass' : 'fail',\n    tone: ai?.tone || 'unknown',\n    reasons,\n    // ready for the one redraft attempt (forward_text, if any, is rewritten too and must stay under 300 characters)\n    redraft_body: pass ? null : {\n      contents: [{ role: 'user', parts: [{ text: `Rewrite this Soultied message so it is warm, calm and specific, with no hype, no urgency and no guilt. Keep every fact, name, date, price, code and link exactly. \"text\" stays under ${limit} characters, \"forward_text\" under 300.\\nProblems to fix: ${reasons.join('; ')}.\\nReturn ONLY JSON {\"text\": string, \"forward_text\": string}.\\n\\ntext: \"\"\"${msg.text || ''}\"\"\"\\nforward_text: \"\"\"${msg.forward_text || ''}\"\"\"` }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },\n    },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "np-27blzs6e",
+   "name": "Brand ok?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "no-9499dauo",
+       "leftValue": "={{ $json.brand_check }}",
+       "rightValue": "pass",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "nq-exi1b5ak",
+   "name": "Consent gate",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    -180
+   ],
+   "parameters": {
+    "jsCode": "// S2 · Consent and quiet-hours gate  (Code node in Deliver and W14, Mode: Run Once for All Items, because it returns one item per recipient)\n// Input $json: { place: <places row>, audience: 'builder'|'partner'|'both', type: <message type>, message: {...} }\n// Output: one item per recipient = the message + { who, email, name, tz, decision: 'send_now'|'send_at'|'skip', send_at, reason }\n// Settings: QUIET_HOURS_OFF=true skips the 9 AM to 9:30 PM rule (only for recording the demo at night).\n// Caps: callers pass `place` as it was BEFORE this message (nudges_sent, offer_flags.sent), so n already sent\n// means this one is number n+1 and is allowed while n < cap.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst CAPS = { seat_nudge: 3, seat_rescue: 1, quiet_nudge: 1, one_sided: 1, win_back: 1, date_night: 1, bonus_night: 1 };\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\nconst SEATED = ['seated', 'first_week', 'habit', 'active', 'trial', 'plus', 'quiet', 'won_back'];\nconst out = [];\nfor (const input of $input.all().map(i => i.json)) {\nconst { place, audience, type, message = {} } = input;\nconst flags = (() => { try { return JSON.parse(place.offer_flags || '{}'); } catch { return {}; } })();\nconst sent = { ...(flags.sent || {}) };\nif (type === 'seat_nudge' || type === 'seat_rescue') sent.seat_nudge = Number(place.nudges_sent || 0);\n\nfunction localMinutes(date, tz) {\n  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);\n  const h = +parts.find(p => p.type === 'hour').value, m = +parts.find(p => p.type === 'minute').value;\n  return h * 60 + m;\n}\nfunction nextWindow(tz, now = new Date()) {\n  const START = 9 * 60, END = 21 * 60 + 30;\n  const mins = localMinutes(now, tz);\n  if (ENV.QUIET_HOURS_OFF === 'true' || (mins >= START && mins <= END)) return null;\n  const wait = mins < START ? START - mins : 24 * 60 - mins + START;\n  return new Date(now.getTime() + wait * 60e3).toISOString();\n}\n\nconst who = audience === 'both' ? ['builder', 'partner'] : [audience];\nfor (const w of who) {\n  const pre = w + '_';\n  const consent = w === 'builder' ? toBool(place.consent_email) : toBool(place.partner_consent_email);\n  const r = { ...message, brand_check: input.brand_check || 'pass', place_id: place.place_id, who: w, email: place[pre + 'email'] || '', name: place[pre + 'name'] || '', tz: place[pre + 'tz'] || 'Asia/Kolkata', type };\n  if (w === 'partner' && !SEATED.includes(place.status)) out.push({ ...r, decision: 'skip', reason: 'partner_not_seated' });\n  else if (!consent) out.push({ ...r, decision: 'skip', reason: 'skipped_no_consent' });\n  else if (!r.email) out.push({ ...r, decision: 'skip', reason: 'no_email' });\n  else if (CAPS[type] !== undefined && (sent[type] || 0) >= CAPS[type]) out.push({ ...r, decision: 'skip', reason: 'cap_reached' });\n  else {\n    const at = nextWindow(r.tz);\n    out.push({ ...r, decision: at ? 'send_at' : 'send_now', send_at: at || '', reason: at ? 'quiet_hours' : '' });\n  }\n}\n}\nreturn out.map(json => ({ json }));\n"
+   }
+  },
+  {
+   "id": "nr-sci9fstp",
+   "name": "Decision",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    1440,
+    -180
+   ],
+   "parameters": {
+    "mode": "expression",
+    "numberOutputs": 4,
+    "output": "={{ (i => i < 0 ? 3 : i)([\"send_now\",\"send_at\",\"skip\"].indexOf($json.decision)) }}",
+    "options": {}
+   }
+  },
+  {
+   "id": "ns-hsksx92r",
+   "name": "Send (S5)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1680,
+    -360
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_S5__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "nt-tvihdwhk",
+   "name": "Held row",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    -180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const j = $json;\nreturn { json: { msg_id: [j.place_id, j.workflow, j.step, j.who].join(':'), place_id: j.place_id, workflow: j.workflow, audience: j.who,\n  channel: 'email', draft: String(j.text || '').slice(0, 1000), brand_check: j.brand_check || '', status: 'scheduled',\n  reason: j.reason || '', send_at: j.send_at || '', payload_json: JSON.stringify(j) } };"
+   }
+  },
+  {
+   "id": "nu-3mzcst2q",
+   "name": "Log held",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1920,
+    -180
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "nv-urjaqgtd",
+   "name": "Skip row",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const j = $json;\nreturn { json: { msg_id: [j.place_id, j.workflow, j.step, j.who].join(':'), place_id: j.place_id, workflow: j.workflow, audience: j.who,\n  channel: 'email', draft: String(j.text || '').slice(0, 1000), brand_check: j.brand_check || '', status: 'skipped',\n  reason: j.reason || '', send_at: j.send_at || '', payload_json: '' } };"
+   }
+  },
+  {
+   "id": "nw-pocb1109",
+   "name": "Log skipped",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    1920,
+    0
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "nx-y8t7yl4b",
+   "name": "Gemini redraft",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1200,
+    180
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.redraft_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "ny-37tbr6me",
+   "name": "Take redraft",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1440,
+    180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// Deliver · node \"Take redraft\"  (Code node, Mode: Run Once for Each Item) — after the \"Gemini redraft\" HTTP Request.\n// Puts the rewritten text back into the message and flags it, so the second brand check runs on it.\nconst prev = $('Decide').item.json;\nlet j = {};\ntry { j = JSON.parse(($json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim()); } catch { /* keep the old text: it will fail again and go to a person */ }\nconst msg = prev.message || {};\nconst { redraft_body, brand_check, tone, reasons, ...rest } = prev;\nreturn {\n  json: {\n    ...rest,\n    first_reasons: reasons,\n    message: { ...msg, text: j.text || msg.text, forward_text: msg.forward_text ? (j.forward_text || msg.forward_text) : msg.forward_text, redrafted: true },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "nz-mc0uk6q6",
+   "name": "Hard rules 2",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1680,
+    180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// S1 · node \"Hard rules\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { place, audience, type, message: { text, forward_text?, channel, first_stitches? } }\n//          or a bare { text, channel } (W1 public replies).\n// Output: the input plus { hard_pass, hard_reasons[] } and a ready Gemini critic request body.\nconst BANNED = ['unlock', 'revolutionis', 'revolutioniz', 'premium engagement', 'limited time', 'hurry', 'act now',\n  'last chance', \"don't miss\", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw'];\nconst LIMITS = { whatsapp: 300, reply: 900, email: 1500, post: 2200 };\nconst msg = $json.message || $json;\nconst channel = msg.channel || 'email';\nconst text = String(msg.text || '');\nconst fwd = String(msg.forward_text || '');\nconst all = [text, fwd].filter(Boolean).join('\\n\\n');\nconst lower = all.toLowerCase();\nconst reasons = [];\nfor (const w of BANNED) if (lower.includes(w)) reasons.push(`uses \"${w}\"`);\nif (text.length > (LIMITS[channel] || 1500)) reasons.push(`too long for ${channel}: ${text.length}/${LIMITS[channel] || 1500}`);\nif (fwd.length > LIMITS.whatsapp) reasons.push(`forward text too long for WhatsApp: ${fwd.length}/300`);\nif (msg.first_stitches && /stitches/i.test(all) && !/(currency|decorat)/i.test(all)) reasons.push('first mention of Stitches must say what they are');\nif (/after dark/i.test(all) && !/(opt|grown-up|just for you two)/i.test(all)) reasons.push('\"After dark\" needs a gentle explanation');\nif (/(aanya|rohan)\\s+(said|says|loved|told us)/i.test(all) && channel === 'post') reasons.push('Aanya and Rohan are demo characters; no testimonial claims');\nif (/!{2,}|\\b[A-Z]{5,}\\b/.test(all.replace(/\\b[A-Z]{2}-[A-Z0-9]{6}\\b/g, ''))) reasons.push('shouting (!! or ALL CAPS)');\n\nconst prompt = `You check copy for Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. Never pushy, never guilt-tripping, no fake urgency, no hype words.\nReturn ONLY JSON: {\"pass\": boolean, \"reasons\": string[], \"tone\": \"cosy\"|\"neutral\"|\"pushy\"|\"guilty\"}.\nFail if the tone is pushy or guilty, if it pressures the reader, or if it promises something not stated.\nCopy (channel: ${channel}):\n\"\"\"${all}\"\"\"`;\n\nreturn {\n  json: {\n    ...$json,\n    hard_pass: reasons.length === 0,\n    hard_reasons: reasons,\n    gemini_body: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },\n    },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n10-s4xz3jzs",
+   "name": "Gemini critic 2",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1920,
+    180
+   ],
+   "parameters": {
+    "method": "POST",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.gemini_body) }}",
+    "options": {
+     "timeout": 25000
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "__CRED_GEMINI__",
+     "name": "Gemini key"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 4000
+  },
+  {
+   "id": "n11-jklrppgq",
+   "name": "Decide 2",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2160,
+    180
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// S1 · node \"Decide\"  (Code node, Mode: Run Once for Each Item) — runs after the \"Gemini critic\" HTTP Request.\n// Input $json: the Gemini generateContent response. Reads the draft from the node named in HARD_RULES_NODE.\n// Rule: strict JSON or it is a fail. A parse failure is never a pass.\nconst HARD_RULES_NODE = 'Hard rules 2'; // in the second pass after a redraft, change this to 'Hard rules 2'\nconst draft = $(HARD_RULES_NODE).item.json;\nconst msg = draft.message || draft;\nlet ai = null, parse_error = '';\ntry {\n  const txt = $json.candidates?.[0]?.content?.parts?.[0]?.text || '';\n  const j = JSON.parse(txt.replace(/^```json\\s*|```$/g, '').trim());\n  if (typeof j.pass !== 'boolean' || !Array.isArray(j.reasons) || !['cosy', 'neutral', 'pushy', 'guilty'].includes(j.tone)) throw new Error('bad shape');\n  ai = j;\n} catch (e) { parse_error = String(e.message || e); }\n\nconst aiPass = !!ai && ai.pass && ['cosy', 'neutral'].includes(ai.tone);\nconst pass = draft.hard_pass && aiPass;\nconst reasons = [...draft.hard_reasons, ...(ai ? ai.reasons : [`critic output unreadable: ${parse_error}`])];\nconst { gemini_body, hard_pass, hard_reasons, ...rest } = draft;\nconst limit = ({ whatsapp: 300, reply: 900, email: 1500, post: 2200 })[msg.channel] || 1500;\nreturn {\n  json: {\n    ...rest,\n    brand_check: pass ? 'pass' : 'fail',\n    tone: ai?.tone || 'unknown',\n    reasons,\n    // ready for the one redraft attempt (forward_text, if any, is rewritten too and must stay under 300 characters)\n    redraft_body: pass ? null : {\n      contents: [{ role: 'user', parts: [{ text: `Rewrite this Soultied message so it is warm, calm and specific, with no hype, no urgency and no guilt. Keep every fact, name, date, price, code and link exactly. \"text\" stays under ${limit} characters, \"forward_text\" under 300.\\nProblems to fix: ${reasons.join('; ')}.\\nReturn ONLY JSON {\"text\": string, \"forward_text\": string}.\\n\\ntext: \"\"\"${msg.text || ''}\"\"\"\\nforward_text: \"\"\"${msg.forward_text || ''}\"\"\"` }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },\n    },\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n13-ta0x9gr7",
+   "name": "Brand ok 2?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2400,
+    180
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n12-jhr7qfh4",
+       "leftValue": "={{ $json.brand_check }}",
+       "rightValue": "pass",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n14-a79o274m",
+   "name": "Needs person row",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2640,
+    360
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "const j = $json; const m = j.message || {};\nreturn { json: { msg_id: [m.place_id, m.workflow, m.step, 'np'].join(':'), place_id: m.place_id, workflow: m.workflow, audience: j.audience,\n  channel: 'email', draft: String(m.text || '').slice(0, 1000), brand_check: 'fail', status: 'needs_person',\n  reason: (j.reasons || []).join('; ').slice(0, 500), payload_json: JSON.stringify({ place: j.place, audience: j.audience, type: j.type, message: m }) } };"
+   }
+  },
+  {
+   "id": "n15-5v8spxe6",
+   "name": "Log needs person",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    2880,
+    360
+   ],
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "place_id",
+       "displayName": "place_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "workflow",
+       "displayName": "workflow",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "audience",
+       "displayName": "audience",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "channel",
+       "displayName": "channel",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "draft",
+       "displayName": "draft",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "brand_check",
+       "displayName": "brand_check",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "status",
+       "displayName": "status",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approver",
+       "displayName": "approver",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "approved_at",
+       "displayName": "approved_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "reason",
+       "displayName": "reason",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "sent_at",
+       "displayName": "sent_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "send_at",
+       "displayName": "send_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "payload_json",
+       "displayName": "payload_json",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   }
+  },
+  {
+   "id": "n16-go9efqnk",
+   "name": "Ask a person",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    3120,
+    360
+   ],
+   "parameters": {
+    "chatId": "__CHAT_ID__",
+    "text": "={{ String('🧐 Needs a person · ' + $('Needs person row').item.json.workflow + '\\nWhy: ' + $('Needs person row').item.json.reason + '\\n\\n' + $('Needs person row').item.json.draft).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "replyMarkup": "inlineKeyboard",
+    "inlineKeyboard": {
+     "rows": [
+      {
+       "row": {
+        "buttons": [
+         {
+          "text": "✅ Approve",
+          "additionalFields": {
+           "callback_data": "=approve:{{ $('Needs person row').item.json.msg_id }}"
+          }
+         },
+         {
+          "text": "✖ Reject",
+          "additionalFields": {
+           "callback_data": "=reject:{{ $('Needs person row').item.json.msg_id }}"
+          }
+         },
+         {
+          "text": "✏ Edit",
+          "additionalFields": {
+           "callback_data": "=edit:{{ $('Needs person row').item.json.msg_id }}"
+          }
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "additionalFields": {
+     "appendAttribution": false,
+     "parse_mode": "HTML"
+    }
+   },
+   "credentials": {
+    "telegramApi": {
+     "id": "__CRED_TELEGRAM__",
+     "name": "Soultied bot"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "When Executed by Another Workflow": {
+   "main": [
+    [
+     {
+      "node": "Hard rules",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Hard rules": {
+   "main": [
+    [
+     {
+      "node": "Gemini critic",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini critic": {
+   "main": [
+    [
+     {
+      "node": "Decide",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Decide": {
+   "main": [
+    [
+     {
+      "node": "Brand ok?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Brand ok?": {
+   "main": [
+    [
+     {
+      "node": "Consent gate",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Gemini redraft",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Consent gate": {
+   "main": [
+    [
+     {
+      "node": "Decision",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Decision": {
+   "main": [
+    [
+     {
+      "node": "Send (S5)",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Held row",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Skip row",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Held row": {
+   "main": [
+    [
+     {
+      "node": "Log held",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Skip row": {
+   "main": [
+    [
+     {
+      "node": "Log skipped",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini redraft": {
+   "main": [
+    [
+     {
+      "node": "Take redraft",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Take redraft": {
+   "main": [
+    [
+     {
+      "node": "Hard rules 2",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Hard rules 2": {
+   "main": [
+    [
+     {
+      "node": "Gemini critic 2",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemini critic 2": {
+   "main": [
+    [
+     {
+      "node": "Decide 2",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Decide 2": {
+   "main": [
+    [
+     {
+      "node": "Brand ok 2?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Brand ok 2?": {
+   "main": [
+    [
+     {
+      "node": "Consent gate",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Needs person row",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Needs person row": {
+   "main": [
+    [
+     {
+      "node": "Log needs person",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Log needs person": {
+   "main": [
+    [
+     {
+      "node": "Ask a person",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

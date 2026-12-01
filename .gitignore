@@ -1,0 +1,8 @@
+# local-only settings and secrets
+.claude/settings.local.json
+.env
+*.live.json
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db
