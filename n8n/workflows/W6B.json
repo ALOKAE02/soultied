@@ -2,7 +2,7 @@
  "name": "W6b Trial switch-on",
  "nodes": [
   {
-   "id": "n1q-u29bprjo",
+   "id": "n1q-hy0xzp7z",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n1r-huxmiz1f",
+   "id": "n1r-gfu1y6qp",
    "name": "Trial check",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n1t-2kph26o9",
+   "id": "n1t-z0qluamw",
    "name": "Unlock?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n1s-veyp1wed",
+       "id": "n1s-go8ioiz7",
        "leftValue": "={{ $json.unlock }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n1u-0zrn3u84",
+   "id": "n1u-rz5u9r5o",
    "name": "Ask for a code",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -73,7 +73,7 @@
    }
   },
   {
-   "id": "n1v-h9hzjtum",
+   "id": "n1v-c77hvvg1",
    "name": "Vault (S4)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n1w-ev3osgc1",
+   "id": "n1w-muduqqb7",
    "name": "Fill codes",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -108,7 +108,7 @@
    }
   },
   {
-   "id": "n1x-n0ff2plq",
+   "id": "n1x-87ltno8v",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -130,7 +130,7 @@
    }
   },
   {
-   "id": "n1y-u0dampw5",
+   "id": "n1y-ngzfsbu6",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -143,7 +143,7 @@
    }
   },
   {
-   "id": "n1z-memp221y",
+   "id": "n1z-qbzwy28r",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -715,7 +715,7 @@
    }
   },
   {
-   "id": "n20-r1jccsg7",
+   "id": "n20-hsks86vv",
    "name": "Issued codes",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -728,7 +728,7 @@
    }
   },
   {
-   "id": "n21-9nidsd1e",
+   "id": "n21-2cyxkip3",
    "name": "Mark issued",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,

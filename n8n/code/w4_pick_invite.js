@@ -18,7 +18,8 @@ try {
   if (t.length > 20 && t.length + 1 + link.length <= 300) invite = t; // the link must always fit whole
 } catch { /* fall through to the written one */ }
 if (!invite) {
-  invite = `${pn}, I made us a little place. I'm on the couch, the fire's lit, and our cat Biscuit still needs a name. I answered today's question: answer yours to see mine.`;
+  // the written backup: feeling first, a seat saved just for them, a little curiosity, one soft ask
+  invite = `${pn}, it's not the same without you here. So I made us a little room, saved you the seat next to me by the fire, and left you a question. Come sit with me tonight?`;
 }
 const forward = `${invite} ${link}`;
 const text = `Here's a note for ${pn}, written from what you told us. Send it yourself, from your own WhatsApp or messages: tap the button below, or copy it. We never message ${pn} ourselves.`;

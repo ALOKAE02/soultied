@@ -148,7 +148,7 @@ console.log('✓ W14 whitelisted approve parsed; stranger → not_allowed');
 
 // --- W4 invite: Gemini failure falls back to the template; S1 passes on the whole message
 const w4p = run('w4_invite_prompt.js', { json: { event: { props: {} }, place: row } }).json;
-assert.ok(w4p.gemini_body.contents[0].parts[0].text.includes('Biscuit'));
+assert.ok(w4p.gemini_body.contents[0].parts[0].text.includes('saved them the seat') && w4p.gemini_body.contents[0].parts[0].text.includes('I miss our Sunday chai'));
 const w4 = run('w4_pick_invite.js', { json: { error: 'quota' }, nodes: { 'Invite prompt': w4p } }).json;
 assert.ok(w4.message.forward_text.includes('/?join=pl_test'));
 const s1i = run('s1_hard_rules.js', { json: w4 }).json;

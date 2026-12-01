@@ -2,7 +2,7 @@
  "name": "W14 Telegram approvals",
  "nodes": [
   {
-   "id": "n3u-3yxo4ot4",
+   "id": "n3u-7lme4tfm",
    "name": "Telegram Trigger",
    "type": "n8n-nodes-base.telegramTrigger",
    "typeVersion": 1.2,
@@ -23,10 +23,10 @@
      "name": "Soultied bot"
     }
    },
-   "webhookId": "n3t-m6mh8fkc"
+   "webhookId": "n3t-v6crbavb"
   },
   {
-   "id": "n3v-ojogxq5b",
+   "id": "n3v-0j1578f5",
    "name": "Parse button",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -40,7 +40,7 @@
    }
   },
   {
-   "id": "n3w-jfcy490q",
+   "id": "n3w-0xwk76d7",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -56,7 +56,7 @@
    }
   },
   {
-   "id": "n3x-zc2psxp0",
+   "id": "n3x-ubt7wa9y",
    "name": "Find draft",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -94,7 +94,7 @@
    }
   },
   {
-   "id": "n3z-t2iw1hiw",
+   "id": "n3z-g7mxdnv0",
    "name": "Public?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -107,7 +107,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n3y-qoycm3nd",
+       "id": "n3y-x13wstqm",
        "leftValue": "={{ $json.audience }}",
        "rightValue": "public",
        "operator": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": "n40-k4aq4guj",
+   "id": "n40-2clzzhan",
    "name": "Approved to post",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -137,7 +137,7 @@
    }
   },
   {
-   "id": "n41-a2ctvdfi",
+   "id": "n41-55c1d457",
    "name": "Approved email",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -151,7 +151,7 @@
    }
   },
   {
-   "id": "n42-gz4y966a",
+   "id": "n42-yj29yzw3",
    "name": "Save decision",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -318,7 +318,7 @@
    }
   },
   {
-   "id": "n43-7a2uaqkk",
+   "id": "n43-zj5z11f5",
    "name": "Rebuild message",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -331,7 +331,7 @@
    }
   },
   {
-   "id": "n44-5qvi2mms",
+   "id": "n44-4clzxw32",
    "name": "Consent gate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -344,7 +344,7 @@
    }
   },
   {
-   "id": "n46-tgsfrxfc",
+   "id": "n46-1exe6h82",
    "name": "Send now?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -357,7 +357,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n45-18a7jnjr",
+       "id": "n45-n686vafw",
        "leftValue": "={{ $json.decision }}",
        "rightValue": "send_now",
        "operator": {
@@ -373,7 +373,7 @@
    }
   },
   {
-   "id": "n47-izsle80l",
+   "id": "n47-7lujesyx",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -395,7 +395,7 @@
    }
   },
   {
-   "id": "n48-vml0ucnx",
+   "id": "n48-92mjqib1",
    "name": "Rejected",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -409,7 +409,7 @@
    }
   },
   {
-   "id": "n49-p17evvj7",
+   "id": "n49-hm9rcad9",
    "name": "Save rejection",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -576,7 +576,7 @@
    }
   },
   {
-   "id": "n4a-upnyw14v",
+   "id": "n4a-wwyfuq3d",
    "name": "Answer",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -599,7 +599,7 @@
    }
   },
   {
-   "id": "n4b-4ps4fjjf",
+   "id": "n4b-i032jjn0",
    "name": "Edited draft",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -612,7 +612,7 @@
    }
   },
   {
-   "id": "n4c-jeqjnine",
+   "id": "n4c-jlwp0sp5",
    "name": "Save edit",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -779,7 +779,7 @@
    }
   },
   {
-   "id": "n4d-b7jl90d7",
+   "id": "n4d-oet9wzwy",
    "name": "Find place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -818,7 +818,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n4e-he1c8teg",
+   "id": "n4e-rdtekoyu",
    "name": "Welcome note prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -832,7 +832,7 @@
    }
   },
   {
-   "id": "n4f-kyh9kivd",
+   "id": "n4f-z123fwr9",
    "name": "Gemini note",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -864,7 +864,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n4g-qxd80kac",
+   "id": "n4g-sqr94l0k",
    "name": "Pick note",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -878,7 +878,7 @@
    }
   },
   {
-   "id": "n4h-dd0geghh",
+   "id": "n4h-drjet5jm",
    "name": "Send note",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -902,7 +902,7 @@
    }
   },
   {
-   "id": "n4i-mq5iywrb",
+   "id": "n4i-rsjreu4x",
    "name": "Note place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -916,7 +916,7 @@
    }
   },
   {
-   "id": "n4j-84rnwj4j",
+   "id": "n4j-tkhg2v6e",
    "name": "Save chat id",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1488,7 +1488,7 @@
    }
   },
   {
-   "id": "n4k-673uv2dz",
+   "id": "n4k-f7ciyybj",
    "name": "Note outbox row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1502,7 +1502,7 @@
    }
   },
   {
-   "id": "n4l-axwbu9ju",
+   "id": "n4l-l3skfyip",
    "name": "Log note",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1667,7 +1667,7 @@
    }
   },
   {
-   "id": "n4m-ot38f2i1",
+   "id": "n4m-b881en4u",
    "name": "Ask for number",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -1711,7 +1711,7 @@
    }
   },
   {
-   "id": "n4n-byh4649m",
+   "id": "n4n-nfmyvagl",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1741,7 +1741,7 @@
    }
   },
   {
-   "id": "n4o-yq8uc1yf",
+   "id": "n4o-t2eedt8s",
    "name": "Match phone",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1754,7 +1754,7 @@
    }
   },
   {
-   "id": "n4q-4naqral3",
+   "id": "n4q-39oizvkq",
    "name": "Found room?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -1767,7 +1767,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n4p-rz7ac2kd",
+       "id": "n4p-8pe6kax5",
        "leftValue": "={{ $json.matched }}",
        "rightValue": "",
        "operator": {
@@ -1784,7 +1784,7 @@
    }
   },
   {
-   "id": "n4r-85sn80wo",
+   "id": "n4r-f91cecp3",
    "name": "No room found",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
