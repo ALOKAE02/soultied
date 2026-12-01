@@ -2,7 +2,7 @@
  "name": "W14 Telegram approvals",
  "nodes": [
   {
-   "id": "n3u-la0ls2gs",
+   "id": "n3u-4dwfm3rn",
    "name": "Telegram Trigger",
    "type": "n8n-nodes-base.telegramTrigger",
    "typeVersion": 1.2,
@@ -23,10 +23,10 @@
      "name": "Soultied bot"
     }
    },
-   "webhookId": "n3t-gp1pj3f6"
+   "webhookId": "n3t-nygu6lr3"
   },
   {
-   "id": "n3v-rk7vzbym",
+   "id": "n3v-2wok55r0",
    "name": "Parse button",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -40,7 +40,7 @@
    }
   },
   {
-   "id": "n3w-onds3xwb",
+   "id": "n3w-1qszlz5k",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -56,7 +56,7 @@
    }
   },
   {
-   "id": "n3x-t0yeyvxv",
+   "id": "n3x-xqnqhto7",
    "name": "Find draft",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -94,7 +94,7 @@
    }
   },
   {
-   "id": "n3z-k760sa59",
+   "id": "n3z-ogojbraq",
    "name": "Public?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -107,7 +107,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n3y-2qbh7dbg",
+       "id": "n3y-aeaw280p",
        "leftValue": "={{ $json.audience }}",
        "rightValue": "public",
        "operator": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": "n40-rthed6ld",
+   "id": "n40-83pbd3nw",
    "name": "Approved to post",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -137,7 +137,7 @@
    }
   },
   {
-   "id": "n41-1vqzoqp1",
+   "id": "n41-6iwepel9",
    "name": "Approved email",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -151,7 +151,7 @@
    }
   },
   {
-   "id": "n42-vekblhko",
+   "id": "n42-3e1g02i1",
    "name": "Save decision",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -318,7 +318,7 @@
    }
   },
   {
-   "id": "n43-dkwkzhul",
+   "id": "n43-l0sqredn",
    "name": "Rebuild message",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -331,7 +331,7 @@
    }
   },
   {
-   "id": "n44-lp7hjk19",
+   "id": "n44-vbq0otvf",
    "name": "Consent gate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -344,7 +344,7 @@
    }
   },
   {
-   "id": "n46-ljz1pezb",
+   "id": "n46-zm5ife6q",
    "name": "Send now?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -357,7 +357,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n45-7dzfcvhm",
+       "id": "n45-ge0tavmd",
        "leftValue": "={{ $json.decision }}",
        "rightValue": "send_now",
        "operator": {
@@ -373,7 +373,7 @@
    }
   },
   {
-   "id": "n47-fq8882b5",
+   "id": "n47-n3wnuw5z",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -395,7 +395,7 @@
    }
   },
   {
-   "id": "n48-njzb6ino",
+   "id": "n48-m65l8mxu",
    "name": "Rejected",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -409,7 +409,7 @@
    }
   },
   {
-   "id": "n49-pwz61o38",
+   "id": "n49-x522w2ew",
    "name": "Save rejection",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -576,7 +576,7 @@
    }
   },
   {
-   "id": "n4a-yzf1wogg",
+   "id": "n4a-auctua4e",
    "name": "Answer",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -599,7 +599,7 @@
    }
   },
   {
-   "id": "n4b-zralto3p",
+   "id": "n4b-5yfzywln",
    "name": "Edited draft",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -612,7 +612,7 @@
    }
   },
   {
-   "id": "n4c-uy302391",
+   "id": "n4c-owtxowco",
    "name": "Save edit",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -779,7 +779,7 @@
    }
   },
   {
-   "id": "n4d-uyq1tl7x",
+   "id": "n4d-ruq0kx7p",
    "name": "Find place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -818,7 +818,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n4e-dt5edhtj",
+   "id": "n4e-m80tsquz",
    "name": "Welcome note prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -828,43 +828,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W14 · node \"Welcome note prompt\"  (Code node, Mode: Run Once for Each Item) — after \"Find place\".\n// Input $json: the `places` row for the person who pressed Start. Reads who they are from \"Parse button\".\n// Output: the place, who to write to, a Gemini request for a short curated note, and a written fallback.\n// who to write to: from the Start link (\"Parse button\") or from a phone match (\"Match phone\" adds _who)\nconst r = $json || {};\nconst s = r._who || $('Parse button').item.json;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst role = s.role, other = role === 'builder' ? 'partner' : 'builder';\nconst me = first(r[role + '_name']) || s.tg_first_name || 'there';\nconst them = first(r[other + '_name'] || r.partner_name) || 'your person';\nconst tz = r[role + '_tz'] || 'Asia/Kolkata';\nconst QUESTIONS = ['Sing in the shower, or dance in the kitchen?', 'Surprises for you?', 'Our perfect lazy Sunday starts with…',\n  'What would you cook for me first?', 'The first thing we do when we see each other again?', 'Pick a little ritual for us', 'Which room would you decorate first?'];\nconst q = QUESTIONS[Math.floor(Date.now() / 864e5) % QUESTIONS.length];\nconst seated = !!r.partner_joined_at;\nconst giftOpen = !seated && r.gift_deadline && Date.parse(r.gift_deadline) > Date.now();\nconst deadline = giftOpen ? new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(r.gift_deadline)) : '';\nconst found = !!r.place_id;\n// the builder's note ends with a nudge to invite their partner, with the partner's own join link\nconst SITE = (() => { try { const v = $vars.SITE_URL; if (v) return String(v); } catch { /* no Variables */ } return 'https://alokae02.github.io/soultied'; })();\nconst inviteLink = role === 'builder' && !seated && found\n  ? `${SITE}/?join=${encodeURIComponent(r.place_id)}&from=${encodeURIComponent(me)}&pn=${encodeURIComponent(them)}&src=telegram` : '';\nconst wantsIt = String(r[role + '_telegram_ok'] ?? 'true').toLowerCase() !== 'false';\n\nconst facts = [\n  `You are writing to ${me}.`,\n  seated ? `${me} and ${them} are both in their little room now.` : (role === 'builder' ? `${me} built the room and saved a seat for ${them}, who has not joined yet.` : `${me} just joined ${them}'s room.`),\n  `Today's question in their daily letter: \"${q}\".`,\n  r.builder_line && role === 'builder' ? `A line ${me} wrote for ${them}: \"${r.builder_line}\".` : '',\n  giftOpen ? `If ${them} joins by ${deadline} (${me}'s time), they both get 2 weeks of Plus. Mention this once, with the deadline.` : '',\n  seated ? 'They have 150 Stitches, Soultied\\'s little currency for decorating the room together.' : '',\n  'There is a cat called Biscuit on the rug who still needs a name.',\n].filter(Boolean).join(' ');\n\nconst prompt = `Write a short Telegram welcome note from Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. No hype, no urgency words, no \"unlock\", no exclamation marks in a row, at most one emoji.\nUse only these facts: ${facts}\n${inviteLink ? `End by warmly nudging ${me} to send ${them} their invite now (the link is added after your note, so do not write a link).` : 'End with one small, concrete thing to do tonight.'} Under 420 characters. Plain text, no markdown.\nReturn ONLY JSON {\"note\": string}.`;\n\nconst fallback = seated\n  ? `Hi ${me}, you're both home. Biscuit is on the rug, the fire is going, and today's letter asks: \"${q}\" Open it tonight and you'll see ${them}'s answer once you've both replied.`\n  : role === 'builder'\n    ? `Hi ${me}, your little room is ready and ${them}'s seat is saved by the fire.${giftOpen ? ` If ${them} joins by ${deadline} your time, you both get 2 weeks of Plus.` : ''} Today's letter asks: \"${q}\" Answer it tonight so it's waiting for ${them}.`\n    : `Hi ${me}, welcome in. ${them} saved you the seat by the fire. Today's letter asks: \"${q}\" Answer it and you'll see what ${them} picked.`;\n\nreturn {\n  json: {\n    found, wants_it: wantsIt, place_id: s.place_id, role, chat_id: s.chat_id, fallback, invite_link: inviteLink, partner_first: them,\n    gemini_body: { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.8 } },\n  },\n};\n"
+    "jsCode": "// W14 · node \"Welcome note prompt\"  (Code node, Mode: Run Once for Each Item) — after \"Find place\" or \"Match phone\".\n// Builds the Telegram welcome from fixed, factual templates. No AI here: a welcome must never invent anything,\n// and it stays warm without pushing on feelings. Output: who to write to, the note, the room picture.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\n// who to write to: from the Start link (\"Parse button\") or from a phone match (\"Match phone\" adds _who)\nconst r = $json || {};\nconst s = r._who || $('Parse button').item.json;\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst role = s.role, other = role === 'builder' ? 'partner' : 'builder';\nconst me = first(r[role + '_name']) || s.tg_first_name || 'there';\nconst them = first(r[other + '_name'] || r.partner_name) || 'your person';\nconst tz = r[role + '_tz'] || 'Asia/Kolkata';\nconst found = !!r.place_id;\nconst seated = !!r.partner_joined_at;\nconst giftOpen = !seated && r.gift_deadline && Date.parse(r.gift_deadline) > Date.now();\nconst deadline = giftOpen ? new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', hour: 'numeric', minute: '2-digit' }).format(new Date(r.gift_deadline)) : '';\nconst wantsIt = String(r[role + '_telegram_ok'] ?? 'true').toLowerCase() !== 'false';\nconst inviteLink = role === 'builder' && !seated && found\n  ? `${ENV.SITE_URL}/?join=${encodeURIComponent(r.place_id)}&from=${encodeURIComponent(me)}&pn=${encodeURIComponent(them)}&src=telegram` : '';\n\nlet note;\nif (!found) note = `Welcome to Soultied, ${me}. You're connected here, and we'll only write about your room.`;\nelse if (seated) note = `Welcome home, ${me}. You and ${them} are both in your little room now. Today's letter is there whenever you'd like to open it.`;\nelse if (role === 'partner') note = `Welcome, ${me}. You're in the room with ${them} now. Today's letter is there whenever you'd like to open it.`;\nelse note = `Welcome to Soultied, ${me}. Your little room is ready, and ${them}'s seat is saved next to yours.${giftOpen ? ` If ${them} joins by ${deadline} your time, you both get 2 weeks of Plus.` : ''}`;\n\nreturn {\n  json: {\n    found, wants_it: wantsIt, place_id: s.place_id, role, chat_id: s.chat_id, fallback: note,\n    invite_link: inviteLink, partner_first: them,\n    image_url: `${ENV.SITE_URL}/img/${seated || role === 'partner' ? 'room-together' : 'room-waiting'}.png`,\n  },\n};\n"
    }
   },
   {
-   "id": "n4f-ikz0wh67",
-   "name": "Gemini note",
-   "type": "n8n-nodes-base.httpRequest",
-   "typeVersion": 4.2,
-   "position": [
-    1200,
-    720
-   ],
-   "parameters": {
-    "method": "POST",
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent",
-    "authentication": "genericCredentialType",
-    "genericAuthType": "httpHeaderAuth",
-    "sendBody": true,
-    "specifyBody": "json",
-    "jsonBody": "={{ JSON.stringify($json.gemini_body) }}",
-    "options": {
-     "timeout": 25000
-    }
-   },
-   "credentials": {
-    "httpHeaderAuth": {
-     "id": "__CRED_GEMINI__",
-     "name": "Gemini key"
-    }
-   },
-   "onError": "continueRegularOutput",
-   "retryOnFail": true,
-   "maxTries": 3,
-   "waitBetweenTries": 4000
-  },
-  {
-   "id": "n4g-xcv1cciw",
+   "id": "n4f-pj9aah4b",
    "name": "Pick note",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -874,11 +842,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W14 · node \"Pick note\"  (Code node, Mode: Run Once for Each Item) — after the Gemini call.\n// Uses Gemini's note only if it parses and passes the hard brand rules; otherwise the written fallback.\n// Output: the note to send, plus the place update and outbox row.\nconst base = $('Welcome note prompt').item.json;\nconst BANNED = ['unlock', 'limited time', 'hurry', 'act now', 'last chance', \"don't miss\", 'premium engagement', 'revolution'];\nlet note = '', source = 'fallback';\ntry {\n  const j = JSON.parse(($json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim());\n  const t = String(j.note || '').trim();\n  const bad = BANNED.some(w => t.toLowerCase().includes(w)) || /!{2,}/.test(t) || t.length < 40 || t.length > 600;\n  if (!bad) { note = t; source = 'gemini'; }\n} catch { /* fallback */ }\nif (!note) note = base.fallback;\nif (!base.wants_it) { note = \"You're connected. We'll only write to you here about your place, and you can stop it any time by blocking the bot.\"; source = 'minimal'; }\nelse if (base.invite_link) note += `\\n\\nSend ${base.partner_first} this, from your own chat:\\n${base.invite_link}`;\nreturn {\n  json: {\n    chat_id: base.chat_id,\n    note,\n    update: { place_id: base.place_id, [base.role + '_tg_chat']: base.chat_id },\n    outbox_row: { msg_id: [base.place_id, 'W14', 'tg_welcome', base.role].join(':'), place_id: base.place_id, workflow: 'W14', audience: base.role,\n      channel: 'telegram', draft: note.slice(0, 1000), brand_check: source === 'gemini' ? 'pass' : source, status: 'sent', approver: 'user_started_bot',\n      approved_at: '', reason: 'user tapped Start link', sent_at: new Date().toISOString() },\n  },\n};\n"
+    "jsCode": "// W14 · node \"Pick note\"  (Code node, Mode: Run Once for Each Item) — after \"Welcome note prompt\".\n// Adds the invite link for a builder whose partner hasn't joined, and prepares the place update and outbox row.\n// The note itself is a fixed template (see \"Welcome note prompt\"), so nothing in it can be invented.\nconst base = $('Welcome note prompt').item.json;\nlet note = base.fallback;\nif (!base.wants_it) note = \"You're connected. We'll only write to you here about your room, and you can stop any time by blocking the bot.\";\nelse if (base.invite_link) note += `\\n\\nWhen you're ready, send ${base.partner_first} this from your own chat:\\n${base.invite_link}`;\nreturn {\n  json: {\n    chat_id: base.chat_id,\n    note,\n    image_url: base.image_url,\n    update: { place_id: base.place_id, [base.role + '_tg_chat']: base.chat_id },\n    outbox_row: { msg_id: [base.place_id, 'W14', 'tg_welcome', base.role].join(':'), place_id: base.place_id, workflow: 'W14', audience: base.role,\n      channel: 'telegram', draft: note.slice(0, 1000), brand_check: 'template', status: 'sent', approver: 'user_started_bot',\n      approved_at: '', reason: 'user tapped Start', sent_at: new Date().toISOString() },\n  },\n};\n"
    }
   },
   {
-   "id": "n4h-m8dgq095",
+   "id": "n4g-i87fxftf",
    "name": "Send note",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -887,10 +855,12 @@
     720
    ],
    "parameters": {
+    "operation": "sendPhoto",
     "chatId": "={{ $json.chat_id }}",
-    "text": "={{ String($json.note).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+    "binaryData": false,
+    "file": "={{ $json.image_url }}",
     "additionalFields": {
-     "appendAttribution": false,
+     "caption": "={{ (t => t.length > 1000 ? t.slice(0, 997) + '…' : t)(String($json.note)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
      "parse_mode": "HTML"
     }
    },
@@ -902,7 +872,7 @@
    }
   },
   {
-   "id": "n4i-jngrbed7",
+   "id": "n4h-sbbkrow6",
    "name": "Note place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -916,7 +886,7 @@
    }
   },
   {
-   "id": "n4j-9yql8rr3",
+   "id": "n4i-0iv7fql6",
    "name": "Save chat id",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1488,7 +1458,7 @@
    }
   },
   {
-   "id": "n4k-pdhpyzxf",
+   "id": "n4j-21asp4tl",
    "name": "Note outbox row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1502,7 +1472,7 @@
    }
   },
   {
-   "id": "n4l-2190vbnz",
+   "id": "n4k-glwz35em",
    "name": "Log note",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1667,7 +1637,7 @@
    }
   },
   {
-   "id": "n4m-umbmz3sf",
+   "id": "n4l-b3jd9b82",
    "name": "Ask for number",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -1711,7 +1681,7 @@
    }
   },
   {
-   "id": "n4n-2sv3l75g",
+   "id": "n4m-ptmirsn0",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1741,7 +1711,7 @@
    }
   },
   {
-   "id": "n4o-x9hzg6j2",
+   "id": "n4n-hqusxtcb",
    "name": "Match phone",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1754,7 +1724,7 @@
    }
   },
   {
-   "id": "n4q-x614n1ya",
+   "id": "n4p-viv8pu2e",
    "name": "Found room?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -1767,7 +1737,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n4p-g6qkwxsk",
+       "id": "n4o-mlv4bx29",
        "leftValue": "={{ $json.matched }}",
        "rightValue": "",
        "operator": {
@@ -1784,7 +1754,7 @@
    }
   },
   {
-   "id": "n4r-1x0kzzjo",
+   "id": "n4q-1uu1ydyc",
    "name": "No room found",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -1888,17 +1858,6 @@
    ]
   },
   "Welcome note prompt": {
-   "main": [
-    [
-     {
-      "node": "Gemini note",
-      "type": "main",
-      "index": 0
-     }
-    ]
-   ]
-  },
-  "Gemini note": {
    "main": [
     [
      {

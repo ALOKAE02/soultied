@@ -15,11 +15,12 @@ const withinGift = r.hours_to_seat !== '' && Number(r.hours_to_seat) <= 48;
 
 if (flags.welcome_sent) return { json: { skip: true, reason: 'welcome already sent' } }; // one gift per place, ever
 
-const text = `You're both home. ${bn}'s on the couch, ${pn} just walked in, and Biscuit wants to be fed by both of you.
+// a plain, warm welcome: only what is true, no pressure
+const text = `Welcome home, ${bn} and ${pn}. You're both in your little room now.
 
-Your housewarming gift: 150 Stitches, Soultied's little currency for decorating your room together. Pick your first lamp tonight?${withinGift ? `
+A small housewarming gift is waiting: 150 Stitches, Soultied's little currency for decorating your room together.${withinGift ? `
 
-And because you moved in within 48 hours: 2 weeks of Plus are yours. They switch on as soon as you've both opened a letter.` : ''}`;
+Because you moved in within 48 hours, 2 weeks of Plus are yours. They switch on once you've both opened a letter.` : ''}`;
 
 flags.welcome_sent = true;
 flags.welcome_due = false;

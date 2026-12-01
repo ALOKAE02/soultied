@@ -184,11 +184,11 @@ assert.equal(st.action, 'start'); assert.equal(st.role, 'builder'); assert.equal
 assert.equal(run('w14_parse_callback.js', { json: { message: { text: 'hi', chat: { id: 9 }, from: { id: 9 } } } }).json.action, 'not_allowed');
 const notJoined = { ...beforeNudge, builder_telegram_ok: 'TRUE', gift_deadline: iso(Date.now() + 20 * H) };
 const wp = run('w14_tg_welcome.js', { json: notJoined, nodes: { 'Parse button': st } }).json;
-assert.ok(wp.gemini_body.contents[0].parts[0].text.includes('Rohan')); assert.match(wp.fallback, /seat is saved/);
-const pn = run('w14_pick_note.js', { json: gem('{"note":"Hi Aanya, your room is ready and Rohan\'s seat is warm by the fire. Answer today\'s letter tonight so it\'s waiting for him."}'), nodes: { 'Welcome note prompt': wp } }).json;
-assert.equal(pn.outbox_row.brand_check, 'pass'); assert.equal(pn.update.builder_tg_chat, '555');
-const pf = run('w14_pick_note.js', { json: gem('{"note":"Unlock premium engagement now!!"}'), nodes: { 'Welcome note prompt': wp } }).json;
-assert.ok(pf.note.startsWith(wp.fallback) && pf.note.includes('/?join=')); console.log('✓ Start link parsed, curated note picked, hype note replaced by the fallback:', pf.note.slice(0, 60) + '…');
+assert.match(wp.fallback, /seat is saved next to yours/); assert.ok(wp.image_url.endsWith('/img/room-waiting.png')); assert.ok(!wp.gemini_body);
+const pn = run('w14_pick_note.js', { json: {}, nodes: { 'Welcome note prompt': wp } }).json;
+assert.equal(pn.update.builder_tg_chat, '555'); assert.equal(pn.outbox_row.brand_check, 'template'); assert.equal(pn.image_url, wp.image_url);
+const seatedWp = run('w14_tg_welcome.js', { json: { ...notJoined, partner_joined_at: iso(Date.now()), partner_name: 'Rohan' }, nodes: { 'Parse button': st } }).json;
+assert.match(seatedWp.fallback, /^Welcome home, Aanya\. You and Rohan are both in your little room now\./); assert.ok(seatedWp.image_url.endsWith('room-together.png')); assert.ok(pn.note.startsWith(wp.fallback) && pn.note.includes('/?join=')); console.log('✓ Start link → fixed, factual welcome (no AI), room picture; invite link only before the partner joins:', pn.note.slice(0, 60) + '…');
 const m2 = step({ ...row }, payload('signed_up', 'u_b', Date.now(), { phone: '+919876543210', telegram_ok: true }));
 assert.equal(m2.builder_phone, "'+919876543210"); assert.equal(m2.builder_telegram_ok, true); console.log('✓ W0 stores phone and Telegram choice');
 
@@ -203,7 +203,7 @@ assert.equal(mp[0].json.matched, true); assert.equal(mp[0].json._who.place_id, '
 assert.equal(run('w14_match_phone.js', { items: rooms, nodes: { 'Parse button': { ...ct, phone: '910000000000' } } })[0].json.matched, false);
 const wp2 = run('w14_tg_welcome.js', { json: mp[0].json, nodes: { 'Parse button': ct } }).json;
 assert.ok(wp2.invite_link.includes('join=pl_test')); assert.equal(wp2.chat_id, '7');
-const pn2 = run('w14_pick_note.js', { json: gem('{"note":"Hi Aanya, your little room is ready and the fire is going. Rohan\'s seat is saved right next to you. Send him his invite tonight."}'), nodes: { 'Welcome note prompt': wp2 } }).json;
+const pn2 = run('w14_pick_note.js', { json: {}, nodes: { 'Welcome note prompt': wp2 } }).json;
 assert.ok(pn2.note.includes('/?join=pl_test')); console.log('✓ plain /start → own number shared → matched by phone → welcome ends with the invite link');
 
 // --- free Plus must keep its condition

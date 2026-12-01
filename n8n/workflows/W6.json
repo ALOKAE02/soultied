@@ -2,7 +2,7 @@
  "name": "W6 Welcome and first week",
  "nodes": [
   {
-   "id": "n1e-flow8vfr",
+   "id": "n1e-7kxg15wy",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n1f-k6y3yu0p",
+   "id": "n1f-9e959xu2",
    "name": "Welcome",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -25,11 +25,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W6 · node \"Welcome\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { event, place } from W0 (place = the row just written after partner_joined).\n// Output: the welcome message for both, the Stitches gift call, and flag updates.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst r = $json.place || $json;\nconst flags = (() => { try { return JSON.parse(r.offer_flags || '{}'); } catch { return {}; } })();\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\nconst bn = first(r.builder_name), pn = first(r.partner_name);\nconst withinGift = r.hours_to_seat !== '' && Number(r.hours_to_seat) <= 48;\n\nif (flags.welcome_sent) return { json: { skip: true, reason: 'welcome already sent' } }; // one gift per place, ever\n\nconst text = `You're both home. ${bn}'s on the couch, ${pn} just walked in, and Biscuit wants to be fed by both of you.\n\nYour housewarming gift: 150 Stitches, Soultied's little currency for decorating your room together. Pick your first lamp tonight?${withinGift ? `\n\nAnd because you moved in within 48 hours: 2 weeks of Plus are yours. They switch on as soon as you've both opened a letter.` : ''}`;\n\nflags.welcome_sent = true;\nflags.welcome_due = false;\nflags.stitches_explained = true;\nflags.stitches_gift = 150;\nif (withinGift) flags.trial_pending = true;\n\nreturn {\n  json: {\n    place: r,\n    audience: 'both',\n    type: 'welcome',\n    message: { place_id: r.place_id, workflow: 'W6', step: 'welcome', subject: \"You're both home\", text, link: (ENV.SITE_URL || 'https://alokae02.github.io/soultied') + '/', channel: 'email', first_stitches: true },\n    // the gift itself: Soultied's API in production, a logged mock webhook in the demo\n    gift_call: { place_id: r.place_id, grant: 'stitches', amount: 150, reason: 'housewarming' },\n    update: { place_id: r.place_id, offer_flags: JSON.stringify(flags), status: r.status === 'seated' ? 'first_week' : r.status },\n  },\n};\n"
+    "jsCode": "// W6 · node \"Welcome\"  (Code node, Mode: Run Once for Each Item)\r\n// Input $json: { event, place } from W0 (place = the row just written after partner_joined).\r\n// Output: the welcome message for both, the Stitches gift call, and flag updates.\r\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\r\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\r\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\r\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\r\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\r\n// ----\r\nconst r = $json.place || $json;\r\nconst flags = (() => { try { return JSON.parse(r.offer_flags || '{}'); } catch { return {}; } })();\r\nconst first = n => String(n || '').trim().split(/\\s+/)[0];\r\nconst bn = first(r.builder_name), pn = first(r.partner_name);\r\nconst withinGift = r.hours_to_seat !== '' && Number(r.hours_to_seat) <= 48;\r\n\r\nif (flags.welcome_sent) return { json: { skip: true, reason: 'welcome already sent' } }; // one gift per place, ever\r\n\r\n// a plain, warm welcome: only what is true, no pressure\r\nconst text = `Welcome home, ${bn} and ${pn}. You're both in your little room now.\r\n\r\nA small housewarming gift is waiting: 150 Stitches, Soultied's little currency for decorating your room together.${withinGift ? `\r\n\r\nBecause you moved in within 48 hours, 2 weeks of Plus are yours. They switch on once you've both opened a letter.` : ''}`;\r\n\r\nflags.welcome_sent = true;\r\nflags.welcome_due = false;\r\nflags.stitches_explained = true;\r\nflags.stitches_gift = 150;\r\nif (withinGift) flags.trial_pending = true;\r\n\r\nreturn {\r\n  json: {\r\n    place: r,\r\n    audience: 'both',\r\n    type: 'welcome',\r\n    message: { place_id: r.place_id, workflow: 'W6', step: 'welcome', subject: \"You're both home\", text, link: (ENV.SITE_URL || 'https://alokae02.github.io/soultied') + '/', channel: 'email', first_stitches: true },\r\n    // the gift itself: Soultied's API in production, a logged mock webhook in the demo\r\n    gift_call: { place_id: r.place_id, grant: 'stitches', amount: 150, reason: 'housewarming' },\r\n    update: { place_id: r.place_id, offer_flags: JSON.stringify(flags), status: r.status === 'seated' ? 'first_week' : r.status },\r\n  },\r\n};\r\n"
    }
   },
   {
-   "id": "n1h-33np9ovm",
+   "id": "n1h-s13j2sdy",
    "name": "Not sent before?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n1g-vh1incwm",
+       "id": "n1g-rsy9nqeu",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n1i-3quv38jf",
+   "id": "n1i-v8vv8yz3",
    "name": "Deliver welcome",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "n1j-qbxhyknq",
+   "id": "n1j-tye92xqg",
    "name": "Stitches gift (mock)",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n1k-wxsi5xdd",
+   "id": "n1k-ve0ic7v1",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -109,7 +109,7 @@
    }
   },
   {
-   "id": "n1l-ohp87fih",
+   "id": "n1l-cxeqysm3",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -681,7 +681,7 @@
    }
   },
   {
-   "id": "n1m-iig1pvh4",
+   "id": "n1m-hkibclg7",
    "name": "Plan input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -695,7 +695,7 @@
    }
   },
   {
-   "id": "n1n-jbb2a1va",
+   "id": "n1n-lqe0zm40",
    "name": "First-week plan",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -709,7 +709,7 @@
    }
   },
   {
-   "id": "n1o-n2180l3a",
+   "id": "n1o-fpxbqjic",
    "name": "Two plans",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -722,7 +722,7 @@
    }
   },
   {
-   "id": "n1p-m3r347yl",
+   "id": "n1p-iz8j73sx",
    "name": "Deliver plans",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

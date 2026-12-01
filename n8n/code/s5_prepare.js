@@ -16,6 +16,10 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const prefsLink = level => `${ENV.SITE_URL || ''}/?prefs=${level}&place=${encodeURIComponent($json.place_id)}&who=${encodeURIComponent($json.who)}`;
 const para = s => esc(s).split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;line-height:1.5">${p.replace(/\n/g, '<br>')}</p>`).join('');
 
+// the room picture: one person with the seat saved before the partner joins, both on the couch after
+const WAITING = ['invite', 'seat_nudge', 'seat_rescue', 'bridge'];
+const image_url = `${ENV.SITE_URL || ''}/img/${WAITING.includes($json.type) ? 'room-waiting' : 'room-together'}.png`;
+
 // the "forward card": a little paper card the builder forwards from their own WhatsApp
 const card = $json.forward_text ? `
   <div style="background:#fff8ea;border:3px solid #2b1e1c;box-shadow:4px 4px 0 #2b1e1c;padding:16px 18px;margin:18px 0">
@@ -28,6 +32,7 @@ const html = `<!doctype html><html><body style="margin:0;background:#ffffff;padd
   <div style="max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #d6c29c;padding:22px 24px;color:#3a2a26">
     <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28">Soultied · your little place</div>
     <div style="height:3px;background:repeating-linear-gradient(90deg,#d6c29c 0 6px,transparent 6px 9px);margin:10px 0 16px"></div>
+    <img src="${esc(image_url)}" width="472" alt="Your little room: a couch by the fire" style="display:block;width:100%;max-width:472px;height:auto;border:3px solid #2b1e1c;margin:0 0 16px;image-rendering:pixelated">
     ${DRY ? `<p style="font-size:12px;background:#eadbbd;padding:6px 8px">DRY RUN · would go to ${esc($json.email)} (${esc($json.who)})</p>` : ''}
     ${para($json.text)}
     ${card}
@@ -64,6 +69,7 @@ return {
       brand_check: $json.brand_check || 'pass', status: 'sent',
       approver: 'template', approved_at: '', reason: DRY ? 'dry_run' : '', sent_at: new Date().toISOString(),
     },
+    image_url,
     telegram_text: `📮 ${$json.workflow} → ${$json.who} (${$json.name})\n${$json.subject}\n\n${$json.text}${$json.forward_text ? `\n\n↪ ${$json.forward_text}` : ''}`,
   },
 };

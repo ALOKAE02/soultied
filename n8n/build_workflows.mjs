@@ -85,6 +85,11 @@ const telegram = (name, text, pos, buttons) => node(name, 'n8n-nodes-base.telegr
   ...(buttons ? { replyMarkup: 'inlineKeyboard', inlineKeyboard: { rows: [{ row: { buttons: buttons.map(([t, cb]) => ({ text: t, additionalFields: { callback_data: cb } })) } }] } } : {}),
   additionalFields: { appendAttribution: false, parse_mode: 'HTML' },
 }, pos, { credentials: CRED.telegram });
+// a photo with the message as its caption (Telegram caps captions at 1024 characters)
+const telegramPhoto = (name, chatId, imageExpr, captionExpr, pos) => node(name, 'n8n-nodes-base.telegram', 1.2, {
+  operation: 'sendPhoto', chatId, binaryData: false, file: `={{ ${imageExpr} }}`,
+  additionalFields: { caption: `={{ (t => t.length > 1000 ? t.slice(0, 997) + '…' : t)(String(${captionExpr})).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}`, parse_mode: 'HTML' },
+}, pos, { credentials: CRED.telegram });
 const schedule = (name, rule, pos) => node(name, 'n8n-nodes-base.scheduleTrigger', 1.2, { rule: { interval: [rule] } }, pos);
 const manual = pos => node('Run by hand', 'n8n-nodes-base.manualTrigger', 1, {}, pos);
 
@@ -127,7 +132,7 @@ W.S5 = wf('S5 Send', [
   inline('Outbox row', `return { json: $('Prepare send').item.json.outbox_row };`, P(7, 0)),
   gsAppendAuto('Log sent', 'outbox', P(8, 0)),
   ifNode('Copy to Telegram?', "={{ $('Prepare send').item.json.copy_to_telegram }}", OP.isTrue, P(9, 0)),
-  telegram('Copy to Telegram', "={{ $('Prepare send').item.json.telegram_text }}", P(10, 0)),
+  telegramPhoto('Copy to Telegram', '__CHAT_ID__', "$('Prepare send').item.json.image_url", "$('Prepare send').item.json.telegram_text", P(10, 0)),
 ], [
   [TRIGGER, 'Find sent'], ['Find sent', 'Not sent yet?'], ['Not sent yet?', 'Recipient'], ['Recipient', 'Prepare send'], ['Prepare send', 'Email on?'],
   ['Email on?', 'Resend'], ['Email on?', 'Outbox row', 1], ['Resend', 'Outbox row'], ['Outbox row', 'Log sent'], ['Log sent', 'Copy to Telegram?'],
@@ -375,13 +380,8 @@ return [{ json: { msg_id: p.msg_id, draft: p.edited_text, status: 'edited_by_per
   // a couple member pressed Start on their personal link: save their chat and send a curated welcome note
   gsRead('Find place', 'places', [['place_id', '={{ $json.place_id }}']], P(3, 4)),
   codeNode('Welcome note prompt', code('w14_tg_welcome.js'), P(4, 4)),
-  gemini('Gemini note', '$json.gemini_body', P(5, 4)),
   codeNode('Pick note', code('w14_pick_note.js'), P(6, 4)),
-  node('Send note', 'n8n-nodes-base.telegram', 1.2, {
-    chatId: '={{ $json.chat_id }}',
-    text: "={{ String($json.note).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
-    additionalFields: { appendAttribution: false, parse_mode: 'HTML' },
-  }, P(7, 4), { credentials: CRED.telegram }),
+  telegramPhoto('Send note', '={{ $json.chat_id }}', '$json.image_url', '$json.note', P(7, 4)),
   inline('Note place update', `return { json: $('Pick note').item.json.update };`, P(8, 3)),
   gsUpsert('Save chat id', 'places', 'place_id', P(9, 3)),
   inline('Note outbox row', `return { json: $('Pick note').item.json.outbox_row };`, P(8, 5)),
@@ -405,7 +405,7 @@ return [{ json: { msg_id: p.msg_id, draft: p.edited_text, status: 'edited_by_per
   }, P(6, 8), { credentials: CRED.telegram }),
 ], [
   ['Telegram Trigger', 'Parse button'], ['Parse button', 'Action'], ['Action', 'Find draft', 0], ['Action', 'Rejected', 1], ['Action', 'Edited draft', 2],
-  ['Action', 'Find place', 3], ['Find place', 'Welcome note prompt'], ['Welcome note prompt', 'Gemini note'], ['Gemini note', 'Pick note'],
+  ['Action', 'Find place', 3], ['Find place', 'Welcome note prompt'], ['Welcome note prompt', 'Pick note'],
   ['Pick note', 'Send note'], ['Send note', 'Note place update'], ['Note place update', 'Save chat id'], ['Send note', 'Note outbox row'], ['Note outbox row', 'Log note'],
   ['Action', 'Ask for number', 4], ['Action', 'All places', 5], ['All places', 'Match phone'], ['Match phone', 'Found room?'],
   ['Found room?', 'Welcome note prompt'], ['Found room?', 'No room found', 1],
