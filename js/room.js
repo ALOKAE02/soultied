@@ -146,21 +146,23 @@ export class Room {
   _buildLightMaps() {
     const amb = new Float32Array(W * H), warm = new Float32Array(W * H), fire = new Float32Array(W * H);
     const lights = [
-      // x, y, radius, strength, map
-      [290, 58, 95, 0.55, warm],   // floor lamp
-      [144, 76, 55, 0.42, warm],   // sideboard lamp
-      [52, 150, 40, 0.18, warm],   // tree lights
-      [232, 102, 150, 0.78, fire], // fireplace
+      // x, y, radius, strength, map — big soft pools, like the live room
+      [290, 56, 120, 0.46, warm],  // floor lamp
+      [144, 76, 80, 0.38, warm],   // sideboard lamp
+      [50, 140, 45, 0.12, warm],   // tree lights
+      [232, 104, 175, 0.62, fire], // fireplace (glows warm even on embers)
     ];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x;
-      // ambient is dim, a touch brighter in the middle of the room
-      const cx = (x - 200) / 260, cy = (y - 110) / 160;
-      amb[i] = 0.34 - 0.12 * (cx * cx + cy * cy);
+      // the middle of the room is lit; the corners and the ceiling fall away into a deep shadow
+      const cx = (x - 200) / 210, cy = (y - 135) / 125;
+      amb[i] = 0.74 - 0.5 * (cx * cx + cy * cy);
+      if (y < 45) amb[i] -= (45 - y) * 0.009;
+      amb[i] = Math.max(amb[i], 0.06); // never fully black, and never negative
       // cool moonlight around the window
       const dx = x - 45, dy = y - 42;
       const dm = Math.sqrt(dx * dx + dy * dy);
-      if (dm < 60) amb[i] += 0.22 * (1 - dm / 60) ** 2;
+      if (dm < 60) amb[i] += 0.16 * (1 - dm / 60) ** 2;
       for (const [lx, ly, r, s, map] of lights) {
         const ddx = x - lx, ddy = (y - ly) * 1.15;
         const d = Math.sqrt(ddx * ddx + ddy * ddy);
@@ -553,20 +555,25 @@ export class Room {
     const src = this.b.getImageData(0, 0, W, H).data;
     const out = this.out.data;
     const lit = this.state.fire === 'lit';
-    const flick = lit ? 0.92 + 0.08 * Math.sin(this.t * 1.7) + 0.04 * Math.sin(this.t * 4.3) : 0.32;
-    const step = 0.11;
+    const flick = lit ? 0.95 + 0.07 * Math.sin(this.t * 1.7) + 0.03 * Math.sin(this.t * 4.3) : 0.62;
+    // light comes in a few flat steps; the dotted (ordered-dither) pattern only appears in the thin band
+    // where one step fades into the next, instead of covering every pixel
+    const step = 0.14, band = 0.32;
     for (let y = 0; y < H; y++) {
       const brow = BAYER[y & 3];
       for (let x = 0; x < W; x++) {
         const i = y * W + x, k = i * 4;
         const warm = this.warm[i] + this.fireMap[i] * flick;
         const f = this.amb[i] + warm;
-        const q = Math.floor(f / step + brow[x & 3]) * step;
-        const wr = f > 0 ? warm / f : 0;
-        const m = Math.min(q, 1.25);
-        out[k] = Math.min(255, src[k] * m * (1 + 0.14 * wr));
-        out[k + 1] = Math.min(255, src[k + 1] * m * (1 + 0.02 * wr));
-        out[k + 2] = Math.min(255, src[k + 2] * m * (1 - 0.18 * wr) * (1 + 0.12 * (1 - wr)));
+        const s = f / step, base = Math.floor(s), frac = s - base;
+        const threshold = 0.5 + (brow[x & 3] - 0.5) * band;
+        const q = (frac >= threshold ? base + 1 : base) * step;
+        const wr = f > 0.05 ? Math.min(1, Math.max(0, warm / f)) : 0; // share of warm light, kept in 0..1
+        const m = Math.min(Math.max(q, 0.12), 1.18);
+        // warm light pushes colours toward orange; the shadows lean cool
+        out[k] = Math.min(255, src[k] * m * (1 + 0.24 * wr));
+        out[k + 1] = Math.min(255, src[k + 1] * m * (1 + 0.04 * wr));
+        out[k + 2] = Math.min(255, src[k + 2] * m * (1 - 0.26 * wr) * (1 + 0.14 * (1 - wr)));
         out[k + 3] = 255;
       }
     }

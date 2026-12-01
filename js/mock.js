@@ -1,6 +1,6 @@
 // W16 mock generator: couples in the starter-pack shape, including the five failure cases.
 // All names are made up and every email is @example.com, so nothing reaches a real person.
-import { buildPayload, send } from './events.js?v=5';
+import { buildPayload, send } from './events.js?v=8';
 
 const PAIRS = [
   ['Aanya', 'IN', 'Asia/Kolkata', 'Rohan', 'CA', 'America/Toronto'],

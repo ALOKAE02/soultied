@@ -1,7 +1,7 @@
-import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js?v=5';
-import { Room, lookFor } from './room.js?v=5';
-import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js?v=5';
-import { runMock } from './mock.js?v=5';
+import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js?v=8';
+import { Room, lookFor } from './room.js?v=8';
+import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js?v=8';
+import { runMock } from './mock.js?v=8';
 
 // ---------------------------------------------------------------------------
 // tiny helpers
@@ -657,19 +657,16 @@ function renderMenu() {
   if (swap) swap.onclick = () => { setCurrent({ place_id: p.place_id, as: c.as === 'builder' ? 'partner' : 'builder' }); boot(); toast(`Now playing as ${first(me(getPlace(p.place_id)).name)}.`); };
 }
 
+// like the live room: no text over the scene, just a small paper tag at the top that fades after a few seconds
+let hintShown = false;
 function renderHud() {
   const p = getPlace(current()?.place_id);
   const hud = $('#hud');
-  if (!p) { hud.hidden = true; return; }
+  if (!p || hintShown) { if (!p) hud.hidden = true; return; }
+  hintShown = true;
   hud.hidden = false;
-  const c = current();
-  const L = p.letters?.[todayKey(p.builder.timezone)] || {};
-  hud.innerHTML = `
-    <div class="line">${L[c.as] ? 'Today’s letter is answered ✓' : 'Today’s letter ✉'}</div>
-    <div class="line">${fireLit(p) ? 'The fire’s lit · you both showed up today' : 'Embers · both show up today to light it again'}</div>
-    ${p.partner ? `<div class="line">${esc(first(other(p).name))} · on the couch with you</div>` : `<div class="line">${esc(first(p.partner_name))} · seat saved${p.invite_shared_at ? ', invite sent' : ''}</div>`}
-    <div class="line">Watch together · ${onPlus(p) ? 'every night' : `${Math.max(0, CONFIG.FREE_MOVIE_NIGHTS - nightsUsed(p)) + (p.bonus_nights || 0)} nights left this month`}</div>
-    <div class="hint">▲ Move to the top edge for the menu</div>`;
+  hud.innerHTML = '<div class="hint-tag px-box">▲ Move to the top edge for the menu</div>';
+  setTimeout(() => { hud.classList.add('gone'); setTimeout(() => { hud.hidden = true; }, 400); }, 5000);
 }
 
 function renderRoomChrome() { syncRoom(); renderMenu(); renderHud(); }
