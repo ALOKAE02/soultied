@@ -1,7 +1,7 @@
-import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js';
-import { Room, lookFor } from './room.js';
-import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js';
-import { runMock } from './mock.js';
+import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js?v=4';
+import { Room, lookFor } from './room.js?v=4';
+import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js?v=4';
+import { runMock } from './mock.js?v=4';
 
 // ---------------------------------------------------------------------------
 // tiny helpers

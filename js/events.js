@@ -1,5 +1,5 @@
 // Event client: builds payloads in the case starter-pack shape and POSTs them to n8n.
-import { CONFIG, EVENTS } from './config.js';
+import { CONFIG, EVENTS } from './config.js?v=4';
 
 const SETTINGS_KEY = 'soultied.settings';
 const LOG_KEY = 'soultied.eventlog';
