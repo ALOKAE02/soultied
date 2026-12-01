@@ -2,7 +2,7 @@
  "name": "W1 Moment listener",
  "nodes": [
   {
-   "id": "n4s-si0033wq",
+   "id": "n4s-009z4hce",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -13,7 +13,7 @@
    "parameters": {}
   },
   {
-   "id": "n4t-jbs8d2ga",
+   "id": "n4t-lnwx1buf",
    "name": "Get new posts",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -51,7 +51,7 @@
    }
   },
   {
-   "id": "n4u-0goq1idf",
+   "id": "n4u-eeufeotv",
    "name": "Classify prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -65,7 +65,7 @@
    }
   },
   {
-   "id": "n4v-l8zimihp",
+   "id": "n4v-1oidud8i",
    "name": "Classify",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -97,7 +97,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n4w-wyekp7dv",
+   "id": "n4w-w846vqws",
    "name": "Score",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -111,7 +111,7 @@
    }
   },
   {
-   "id": "n4y-093zdtkc",
+   "id": "n4y-jcpcikh3",
    "name": "Reply?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -124,7 +124,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n4x-qu6onjeq",
+       "id": "n4x-y3u86uii",
        "leftValue": "={{ !$json.do_not_reply && $json.icp_score >= 5 }}",
        "rightValue": "",
        "operator": {
@@ -141,7 +141,7 @@
    }
   },
   {
-   "id": "n4z-hu363y63",
+   "id": "n4z-ee3ny3af",
    "name": "Skip post",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -155,7 +155,7 @@
    }
   },
   {
-   "id": "n50-lsduqjei",
+   "id": "n50-gdnmn08k",
    "name": "Save skipped",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -277,7 +277,7 @@
    }
   },
   {
-   "id": "n51-fdruknol",
+   "id": "n51-qyha43jq",
    "name": "Reply prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -291,7 +291,7 @@
    }
   },
   {
-   "id": "n52-p1t49586",
+   "id": "n52-qmpc99jd",
    "name": "Draft reply",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -323,7 +323,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n53-cwnw45ug",
+   "id": "n53-tc7dukqg",
    "name": "Reply text",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -337,7 +337,7 @@
    }
   },
   {
-   "id": "n54-5r91an0l",
+   "id": "n54-zp73pzq1",
    "name": "Hard rules",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -351,7 +351,7 @@
    }
   },
   {
-   "id": "n55-a4onil8i",
+   "id": "n55-wkp5bpj5",
    "name": "Gemini critic",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -383,7 +383,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n56-oy7ki44p",
+   "id": "n56-7g26gumb",
    "name": "Decide",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -397,7 +397,7 @@
    }
   },
   {
-   "id": "n57-7n0859pr",
+   "id": "n57-6tmh7piw",
    "name": "Public draft row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -411,7 +411,7 @@
    }
   },
   {
-   "id": "n58-260py7za",
+   "id": "n58-089oahey",
    "name": "Log draft",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -576,7 +576,7 @@
    }
   },
   {
-   "id": "n59-w5465uc6",
+   "id": "n59-d6ussm8i",
    "name": "Inbox update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -590,7 +590,7 @@
    }
   },
   {
-   "id": "n5a-o5b6qvf1",
+   "id": "n5a-dbhj2y5i",
    "name": "Save inbox",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -712,7 +712,7 @@
    }
   },
   {
-   "id": "n5b-zwa2hzo7",
+   "id": "n5b-pefyeszm",
    "name": "Ask to approve",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

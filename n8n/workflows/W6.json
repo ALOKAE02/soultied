@@ -2,7 +2,7 @@
  "name": "W6 Welcome and first week",
  "nodes": [
   {
-   "id": "n1e-g3wdgvcu",
+   "id": "n1e-dmb75g12",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n1f-hnq0r9qw",
+   "id": "n1f-plpjhjq7",
    "name": "Welcome",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n1h-0rz6fcdl",
+   "id": "n1h-egca0b4c",
    "name": "Not sent before?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n1g-vhyb3egx",
+       "id": "n1g-vb8iiq55",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n1i-dyqumev3",
+   "id": "n1i-akuooxym",
    "name": "Deliver welcome",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "n1j-3tg7m2zo",
+   "id": "n1j-riwlf5b3",
    "name": "Stitches gift (mock)",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n1k-fknic91o",
+   "id": "n1k-0mdjtgjn",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -109,7 +109,7 @@
    }
   },
   {
-   "id": "n1l-i0tvszp1",
+   "id": "n1l-3sncbd1h",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -681,7 +681,7 @@
    }
   },
   {
-   "id": "n1m-nmr00qpq",
+   "id": "n1m-oh5scsz5",
    "name": "Plan input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -695,7 +695,7 @@
    }
   },
   {
-   "id": "n1n-ye28a6do",
+   "id": "n1n-tzgmk150",
    "name": "First-week plan",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -709,7 +709,7 @@
    }
   },
   {
-   "id": "n1o-if7s0l7s",
+   "id": "n1o-amt4subz",
    "name": "Two plans",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -722,7 +722,7 @@
    }
   },
   {
-   "id": "n1p-owzsptnw",
+   "id": "n1p-rwf524zp",
    "name": "Deliver plans",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

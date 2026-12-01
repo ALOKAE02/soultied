@@ -153,9 +153,12 @@ const w4 = run('w4_pick_invite.js', { json: { error: 'quota' }, nodes: { 'Invite
 assert.ok(w4.message.forward_text.includes('/?join=pl_test'));
 const s1i = run('s1_hard_rules.js', { json: w4 }).json;
 assert.equal(s1i.hard_pass, true, s1i.hard_reasons.join()); console.log('✓ W4 fallback invite + link passes S1:', w4.message.forward_text.slice(0, 70) + '…');
-const w4ok = run('w4_pick_invite.js', { json: gem('{"options":["Rohan, I made us a little place and the fire is on. Biscuit the cat is waiting for you to name him.","Saved you a seat by the fire. Come answer one small question with me?","Our tiny room is ready. I answered today\'s question; yours unlocks mine."]}'), nodes: { 'Invite prompt': w4p } }).json;
+const w4ok = run('w4_pick_invite.js', { json: gem('{"message":"Rohan, our tiny room is ready and I answered today’s question; yours unlocks mine."}'), nodes: { 'Invite prompt': w4p } }).json;
+assert.equal(w4ok.message.text.includes('1.'), false); assert.ok(w4ok.message.forward_text.endsWith(w4ok.message.link));
 const s1u = run('s1_hard_rules.js', { json: w4ok }).json;
-assert.equal(s1u.hard_pass, false); console.log('✓ W4 Gemini option saying "unlocks" is caught by S1:', s1u.hard_reasons[0]);
+assert.equal(s1u.hard_pass, false); console.log('✓ W4 sends ONE curated invite (link kept whole); a Gemini line saying "unlocks" is caught by S1:', s1u.hard_reasons[0]);
+const tooLong = run('w4_pick_invite.js', { json: gem(JSON.stringify({ message: 'x'.repeat(230) })), nodes: { 'Invite prompt': w4p } }).json;
+assert.ok(tooLong.message.forward_text.length <= 300 && tooLong.message.forward_text.endsWith(tooLong.message.link)); console.log('✓ W4 falls back to the written invite when Gemini runs long');
 
 // --- redraft → second pass; decide reads the named node
 const dec = run('s1_decide.js', { json: gem('{"pass":false,"reasons":["uses unlock"],"tone":"neutral"}'), nodes: { 'Hard rules': s1u } }).json;
