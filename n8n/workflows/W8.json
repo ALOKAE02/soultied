@@ -2,7 +2,7 @@
  "name": "W8 Quiet-week watcher",
  "nodes": [
   {
-   "id": "n3j-q6eus0iy",
+   "id": "n3j-nshx5l3x",
    "name": "Daily 6 PM",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
@@ -22,7 +22,7 @@
    }
   },
   {
-   "id": "n3k-fruzrwyv",
+   "id": "n3k-lpr3fpt7",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -33,7 +33,7 @@
    "parameters": {}
   },
   {
-   "id": "n3l-lf0k1nq8",
+   "id": "n3l-2taa29in",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -63,7 +63,7 @@
    }
   },
   {
-   "id": "n3m-nuxqp2mz",
+   "id": "n3m-fedp01xl",
    "name": "Quiet watch",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -76,7 +76,7 @@
    }
   },
   {
-   "id": "n3n-nyjjq3q4",
+   "id": "n3n-fj9u4h3v",
    "name": "Flatten updates",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n3o-dnbe8y2y",
+   "id": "n3o-rm3s9mxe",
    "name": "Save places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -661,7 +661,7 @@
    }
   },
   {
-   "id": "n3p-8b6bp93l",
+   "id": "n3p-8kg8sfh4",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -677,7 +677,7 @@
    }
   },
   {
-   "id": "n3q-ky7mtc0u",
+   "id": "n3q-9t18sdog",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -699,7 +699,7 @@
    }
   },
   {
-   "id": "n3r-vwptrtvm",
+   "id": "n3r-ojfxis1l",
    "name": "Win-back input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -713,7 +713,7 @@
    }
   },
   {
-   "id": "n3s-9jfm1r79",
+   "id": "n3s-hkipag9j",
    "name": "W12 Win-back",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

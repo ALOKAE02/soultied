@@ -24,8 +24,8 @@ const card = $json.forward_text ? `
     ${$json.link ? `<div style="margin-top:12px"><a href="https://wa.me/?text=${encodeURIComponent($json.forward_text)}" style="display:inline-block;background:#5f8a5a;color:#fff4e2;text-decoration:none;padding:8px 14px;border:3px solid #2b1e1c;font-weight:bold">Send on WhatsApp</a></div>` : ''}
   </div>` : '';
 
-const html = `<!doctype html><html><body style="margin:0;background:#1a1214;padding:24px 12px;font-family:'Pixelify Sans',ui-monospace,Menlo,monospace">
-  <div style="max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #120a0c;padding:22px 24px;color:#3a2a26">
+const html = `<!doctype html><html><body style="margin:0;background:#ffffff;padding:24px 12px;font-family:'Pixelify Sans',ui-monospace,Menlo,monospace">
+  <div style="max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #d6c29c;padding:22px 24px;color:#3a2a26">
     <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28">Soultied · your little place</div>
     <div style="height:3px;background:repeating-linear-gradient(90deg,#d6c29c 0 6px,transparent 6px 9px);margin:10px 0 16px"></div>
     ${DRY ? `<p style="font-size:12px;background:#eadbbd;padding:6px 8px">DRY RUN · would go to ${esc($json.email)} (${esc($json.who)})</p>` : ''}

@@ -2,7 +2,7 @@
  "name": "S5 Send",
  "nodes": [
   {
-   "id": "n1-cbcszlfm",
+   "id": "n1-kyqgjpka",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n2-e7ddc6cl",
+   "id": "n2-1up1oxzb",
    "name": "Find sent",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -59,7 +59,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n4-p1end6oe",
+   "id": "n4-dmo4m5nw",
    "name": "Not sent yet?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -72,7 +72,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n3-2ksvh67q",
+       "id": "n3-lxtoifr7",
        "leftValue": "={{ $json.msg_id }}",
        "rightValue": "",
        "operator": {
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n5-4l1vk8bh",
+   "id": "n5-4luo032w",
    "name": "Recipient",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -103,7 +103,7 @@
    }
   },
   {
-   "id": "n6-7cq4or6q",
+   "id": "n6-81xziikx",
    "name": "Prepare send",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -113,11 +113,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// S5 · node \"Prepare send\"  (Code node in the S5 sub-workflow, Mode: Run Once for Each Item)\n// Input $json: { place_id, workflow, step, who, email, name, subject, text, forward_text?, link?, ics? }\n// Output: { msg_id, resend_body, outbox_row, telegram_text }\n// Settings: DRY_RUN=true sends every email to TEST_INBOX instead of the real address. RESEND_FROM, SITE_URL.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst DRY = ENV.DRY_RUN !== 'false';\nconst to = DRY ? ENV.TEST_INBOX : $json.email;\nconst msg_id = [$json.place_id, $json.workflow, $json.step, $json.who].join(':');\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n// one click, no login: the site reads these and sends prefs_changed to W0, which S2 checks before every send\nconst prefsLink = level => `${ENV.SITE_URL || ''}/?prefs=${level}&place=${encodeURIComponent($json.place_id)}&who=${encodeURIComponent($json.who)}`;\nconst para = s => esc(s).split(/\\n{2,}/).map(p => `<p style=\"margin:0 0 14px;line-height:1.5\">${p.replace(/\\n/g, '<br>')}</p>`).join('');\n\n// the \"forward card\": a little paper card the builder forwards from their own WhatsApp\nconst card = $json.forward_text ? `\n  <div style=\"background:#fff8ea;border:3px solid #2b1e1c;box-shadow:4px 4px 0 #2b1e1c;padding:16px 18px;margin:18px 0\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28;margin-bottom:8px\">To forward</div>\n    <div style=\"font-size:15px;line-height:1.5;color:#3a2a26\">${esc($json.forward_text)}</div>\n    ${$json.link ? `<div style=\"margin-top:12px\"><a href=\"https://wa.me/?text=${encodeURIComponent($json.forward_text)}\" style=\"display:inline-block;background:#5f8a5a;color:#fff4e2;text-decoration:none;padding:8px 14px;border:3px solid #2b1e1c;font-weight:bold\">Send on WhatsApp</a></div>` : ''}\n  </div>` : '';\n\nconst html = `<!doctype html><html><body style=\"margin:0;background:#1a1214;padding:24px 12px;font-family:'Pixelify Sans',ui-monospace,Menlo,monospace\">\n  <div style=\"max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #120a0c;padding:22px 24px;color:#3a2a26\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28\">Soultied · your little place</div>\n    <div style=\"height:3px;background:repeating-linear-gradient(90deg,#d6c29c 0 6px,transparent 6px 9px);margin:10px 0 16px\"></div>\n    ${DRY ? `<p style=\"font-size:12px;background:#eadbbd;padding:6px 8px\">DRY RUN · would go to ${esc($json.email)} (${esc($json.who)})</p>` : ''}\n    ${para($json.text)}\n    ${card}\n    ${$json.link && !$json.forward_text ? `<p><a href=\"${esc($json.link)}\" style=\"color:#8e2f28;font-weight:bold\">Open our place</a></p>` : ''}\n    <p style=\"font-size:11px;color:#7a5a48;margin-top:18px\">You get this because you said yes to emails about your place.\n      <a href=\"${esc(prefsLink('fewer'))}\" style=\"color:#7a5a48\">Fewer messages</a> (only your invite, welcome and gifts) ·\n      <a href=\"${esc(prefsLink('stop'))}\" style=\"color:#7a5a48\">Stop all</a></p>\n  </div></body></html>`;\n\nconst resend_body = {\n  from: ENV.RESEND_FROM || 'Soultied <onboarding@resend.dev>',\n  to: [to],\n  subject: (DRY ? '[DRY RUN] ' : '') + $json.subject,\n  html,\n  text: $json.text + ($json.forward_text ? `\\n\\nTo forward:\\n${$json.forward_text}` : '') +\n    `\\n\\nFewer messages: ${prefsLink('fewer')}\\nStop all: ${prefsLink('stop')}`,\n  // mail apps show their own \"Unsubscribe\" button from this header\n  headers: { 'List-Unsubscribe': `<${prefsLink('stop')}>` },\n  ...($json.ics ? { attachments: [{ filename: 'movie-night.ics', content: Buffer.from($json.ics).toString('base64') }] } : {}),\n};\n\nreturn {\n  json: {\n    msg_id,\n    // the IF nodes after this read these two, so no other node needs the settings\n    send_email: !DRY || ENV.DRY_RUN_EMAIL !== 'false',\n    copy_to_telegram: DRY,\n    resend_body,\n    outbox_row: {\n      msg_id, place_id: $json.place_id, workflow: $json.workflow, audience: $json.who, channel: 'email',\n      draft: $json.text.slice(0, 1000), brand_check: $json.brand_check || 'pass', status: 'sent',\n      approver: 'template', approved_at: '', reason: DRY ? 'dry_run' : '', sent_at: new Date().toISOString(),\n    },\n    telegram_text: `📮 ${$json.workflow} → ${$json.who} (${$json.name})\\n${$json.subject}\\n\\n${$json.text}${$json.forward_text ? `\\n\\n↪ ${$json.forward_text}` : ''}`,\n  },\n};\n"
+    "jsCode": "// S5 · node \"Prepare send\"  (Code node in the S5 sub-workflow, Mode: Run Once for Each Item)\n// Input $json: { place_id, workflow, step, who, email, name, subject, text, forward_text?, link?, ics? }\n// Output: { msg_id, resend_body, outbox_row, telegram_text }\n// Settings: DRY_RUN=true sends every email to TEST_INBOX instead of the real address. RESEND_FROM, SITE_URL.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst DRY = ENV.DRY_RUN !== 'false';\nconst to = DRY ? ENV.TEST_INBOX : $json.email;\nconst msg_id = [$json.place_id, $json.workflow, $json.step, $json.who].join(':');\nconst esc = s => String(s ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\n// one click, no login: the site reads these and sends prefs_changed to W0, which S2 checks before every send\nconst prefsLink = level => `${ENV.SITE_URL || ''}/?prefs=${level}&place=${encodeURIComponent($json.place_id)}&who=${encodeURIComponent($json.who)}`;\nconst para = s => esc(s).split(/\\n{2,}/).map(p => `<p style=\"margin:0 0 14px;line-height:1.5\">${p.replace(/\\n/g, '<br>')}</p>`).join('');\n\n// the \"forward card\": a little paper card the builder forwards from their own WhatsApp\nconst card = $json.forward_text ? `\n  <div style=\"background:#fff8ea;border:3px solid #2b1e1c;box-shadow:4px 4px 0 #2b1e1c;padding:16px 18px;margin:18px 0\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28;margin-bottom:8px\">To forward</div>\n    <div style=\"font-size:15px;line-height:1.5;color:#3a2a26\">${esc($json.forward_text)}</div>\n    ${$json.link ? `<div style=\"margin-top:12px\"><a href=\"https://wa.me/?text=${encodeURIComponent($json.forward_text)}\" style=\"display:inline-block;background:#5f8a5a;color:#fff4e2;text-decoration:none;padding:8px 14px;border:3px solid #2b1e1c;font-weight:bold\">Send on WhatsApp</a></div>` : ''}\n  </div>` : '';\n\nconst html = `<!doctype html><html><body style=\"margin:0;background:#ffffff;padding:24px 12px;font-family:'Pixelify Sans',ui-monospace,Menlo,monospace\">\n  <div style=\"max-width:520px;margin:0 auto;background:#f4e8d0;border:3px solid #2b1e1c;box-shadow:6px 6px 0 #d6c29c;padding:22px 24px;color:#3a2a26\">\n    <div style=\"font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8e2f28\">Soultied · your little place</div>\n    <div style=\"height:3px;background:repeating-linear-gradient(90deg,#d6c29c 0 6px,transparent 6px 9px);margin:10px 0 16px\"></div>\n    ${DRY ? `<p style=\"font-size:12px;background:#eadbbd;padding:6px 8px\">DRY RUN · would go to ${esc($json.email)} (${esc($json.who)})</p>` : ''}\n    ${para($json.text)}\n    ${card}\n    ${$json.link && !$json.forward_text ? `<p><a href=\"${esc($json.link)}\" style=\"color:#8e2f28;font-weight:bold\">Open our place</a></p>` : ''}\n    <p style=\"font-size:11px;color:#7a5a48;margin-top:18px\">You get this because you said yes to emails about your place.\n      <a href=\"${esc(prefsLink('fewer'))}\" style=\"color:#7a5a48\">Fewer messages</a> (only your invite, welcome and gifts) ·\n      <a href=\"${esc(prefsLink('stop'))}\" style=\"color:#7a5a48\">Stop all</a></p>\n  </div></body></html>`;\n\nconst resend_body = {\n  from: ENV.RESEND_FROM || 'Soultied <onboarding@resend.dev>',\n  to: [to],\n  subject: (DRY ? '[DRY RUN] ' : '') + $json.subject,\n  html,\n  text: $json.text + ($json.forward_text ? `\\n\\nTo forward:\\n${$json.forward_text}` : '') +\n    `\\n\\nFewer messages: ${prefsLink('fewer')}\\nStop all: ${prefsLink('stop')}`,\n  // mail apps show their own \"Unsubscribe\" button from this header\n  headers: { 'List-Unsubscribe': `<${prefsLink('stop')}>` },\n  ...($json.ics ? { attachments: [{ filename: 'movie-night.ics', content: Buffer.from($json.ics).toString('base64') }] } : {}),\n};\n\nreturn {\n  json: {\n    msg_id,\n    // the IF nodes after this read these two, so no other node needs the settings\n    send_email: !DRY || ENV.DRY_RUN_EMAIL !== 'false',\n    copy_to_telegram: DRY,\n    resend_body,\n    outbox_row: {\n      msg_id, place_id: $json.place_id, workflow: $json.workflow, audience: $json.who, channel: 'email',\n      draft: $json.text.slice(0, 1000), brand_check: $json.brand_check || 'pass', status: 'sent',\n      approver: 'template', approved_at: '', reason: DRY ? 'dry_run' : '', sent_at: new Date().toISOString(),\n    },\n    telegram_text: `📮 ${$json.workflow} → ${$json.who} (${$json.name})\\n${$json.subject}\\n\\n${$json.text}${$json.forward_text ? `\\n\\n↪ ${$json.forward_text}` : ''}`,\n  },\n};\n"
    }
   },
   {
-   "id": "n8-dvnnfavd",
+   "id": "n8-hhzzadaw",
    "name": "Email on?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -130,7 +130,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n7-3juehfyz",
+       "id": "n7-q9j4u5sl",
        "leftValue": "={{ $json.send_email }}",
        "rightValue": "",
        "operator": {
@@ -147,7 +147,7 @@
    }
   },
   {
-   "id": "n9-e2jsgo7t",
+   "id": "n9-zvwxh1h9",
    "name": "Resend",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -179,7 +179,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "na-kwz25nyp",
+   "id": "na-bybd6712",
    "name": "Outbox row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -193,7 +193,7 @@
    }
   },
   {
-   "id": "nb-l7kq0q5v",
+   "id": "nb-1ceioht3",
    "name": "Log sent",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -358,7 +358,7 @@
    }
   },
   {
-   "id": "nd-n2jvqj8l",
+   "id": "nd-us9svpd6",
    "name": "Copy to Telegram?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -371,7 +371,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "nc-akwm1dkr",
+       "id": "nc-myiexo13",
        "leftValue": "={{ $('Prepare send').item.json.copy_to_telegram }}",
        "rightValue": "",
        "operator": {
@@ -388,7 +388,7 @@
    }
   },
   {
-   "id": "ne-qr2geo3k",
+   "id": "ne-3vgyjn0u",
    "name": "Copy to Telegram",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
