@@ -1,5 +1,7 @@
 # Soultied · a little place for two (case build)
 
+**Live:** https://alokae02.github.io/soultied/
+
 A working copy of the Soultied room, built so the n8n marketing machine has real events to react to.
 The pixel room (window with snow, fireplace, couch, Biscuit the cat) is drawn on a 320×180 canvas and lit with a
 dithered lamplight pass. It uses the live site's palette and Pixelify Sans.

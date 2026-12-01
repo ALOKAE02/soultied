@@ -203,6 +203,15 @@ assert.ok(wp2.invite_link.includes('join=pl_test')); assert.equal(wp2.chat_id, '
 const pn2 = run('w14_pick_note.js', { json: gem('{"note":"Hi Aanya, your little room is ready and the fire is going. Rohan\'s seat is saved right next to you. Send him his invite tonight."}'), nodes: { 'Welcome note prompt': wp2 } }).json;
 assert.ok(pn2.note.includes('/?join=pl_test')); console.log('✓ plain /start → own number shared → matched by phone → welcome ends with the invite link');
 
+// --- free Plus must keep its condition
+const bad = run('s1_hard_rules.js', { json: { message: { text: '1. Come in.\n\n3. Whenever you join Soultied, we both get 2 weeks of Plus. See you there.', channel: 'email' } } }).json;
+assert.equal(bad.hard_pass, false); assert.match(bad.hard_reasons.join(), /without the join-within-2-days/);
+for (const okText of ['If you join within two days, we both get two weeks of Plus.', 'Joining within 2 days gives us both 2 weeks of Plus free', 'If Rohan joins by Thursday 9 PM your time, you both get 2 weeks of Plus.', 'And because you moved in within 48 hours: 2 weeks of Plus are yours.', "You both opened today's letter, so Plus is on for 2 weeks"]) {
+  const r2 = run('s1_hard_rules.js', { json: { text: okText, channel: 'email' } }).json;
+  assert.equal(r2.hard_pass, true, okText + ' -> ' + r2.hard_reasons.join());
+}
+console.log('✓ S1 rejects free Plus without its condition, accepts every conditional wording');
+
 // --- W15
 const w15 = run('w15_scoreboard.js', { items: [row, old, { place_id: 'p3', source: 'producthunt', status: 'invite_shared', invite_shared_at: iso(t0), cohort: 'A' }] });
 console.log('✓ W15\n' + w15[0].json.text);

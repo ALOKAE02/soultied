@@ -2,7 +2,7 @@
  "name": "W1 Moment listener",
  "nodes": [
   {
-   "id": "n4q-xreniy09",
+   "id": "n4q-83sk46la",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -13,7 +13,7 @@
    "parameters": {}
   },
   {
-   "id": "n4r-1za5gcml",
+   "id": "n4r-e7bekhf1",
    "name": "Get new posts",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -51,7 +51,7 @@
    }
   },
   {
-   "id": "n4s-yt7i22th",
+   "id": "n4s-qeu6ncbq",
    "name": "Classify prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -65,7 +65,7 @@
    }
   },
   {
-   "id": "n4t-kcu4ove8",
+   "id": "n4t-am9c9xxr",
    "name": "Classify",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -97,7 +97,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n4u-rc8z1874",
+   "id": "n4u-ecd4auq0",
    "name": "Score",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -111,7 +111,7 @@
    }
   },
   {
-   "id": "n4w-mrcppo1s",
+   "id": "n4w-5nx20tqz",
    "name": "Reply?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -124,7 +124,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n4v-c8qj8q0w",
+       "id": "n4v-y34bad1g",
        "leftValue": "={{ !$json.do_not_reply && $json.icp_score >= 5 }}",
        "rightValue": "",
        "operator": {
@@ -141,7 +141,7 @@
    }
   },
   {
-   "id": "n4x-fk1jckvm",
+   "id": "n4x-i5f5lffz",
    "name": "Skip post",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -155,7 +155,7 @@
    }
   },
   {
-   "id": "n4y-94vhfqxh",
+   "id": "n4y-ube40mx5",
    "name": "Save skipped",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -277,7 +277,7 @@
    }
   },
   {
-   "id": "n4z-6sa4anrk",
+   "id": "n4z-hf2nnaj4",
    "name": "Reply prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -291,7 +291,7 @@
    }
   },
   {
-   "id": "n50-mpi7c2cf",
+   "id": "n50-uz4xwybm",
    "name": "Draft reply",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -323,7 +323,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n51-1pir1s7x",
+   "id": "n51-wofnagcs",
    "name": "Reply text",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -337,7 +337,7 @@
    }
   },
   {
-   "id": "n52-vjw610ao",
+   "id": "n52-a1fm0a7e",
    "name": "Hard rules",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -347,11 +347,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// S1 · node \"Hard rules\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { place, audience, type, message: { text, forward_text?, channel, first_stitches? } }\n//          or a bare { text, channel } (W1 public replies).\n// Output: the input plus { hard_pass, hard_reasons[] } and a ready Gemini critic request body.\nconst BANNED = ['unlock', 'revolutionis', 'revolutioniz', 'premium engagement', 'limited time', 'hurry', 'act now',\n  'last chance', \"don't miss\", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw'];\nconst LIMITS = { whatsapp: 300, reply: 900, email: 1500, post: 2200 };\nconst msg = $json.message || $json;\nconst channel = msg.channel || 'email';\nconst text = String(msg.text || '');\nconst fwd = String(msg.forward_text || '');\nconst all = [text, fwd].filter(Boolean).join('\\n\\n');\nconst lower = all.toLowerCase();\nconst reasons = [];\nfor (const w of BANNED) if (lower.includes(w)) reasons.push(`uses \"${w}\"`);\nif (text.length > (LIMITS[channel] || 1500)) reasons.push(`too long for ${channel}: ${text.length}/${LIMITS[channel] || 1500}`);\nif (fwd.length > LIMITS.whatsapp) reasons.push(`forward text too long for WhatsApp: ${fwd.length}/300`);\nif (msg.first_stitches && /stitches/i.test(all) && !/(currency|decorat)/i.test(all)) reasons.push('first mention of Stitches must say what they are');\nif (/after dark/i.test(all) && !/(opt|grown-up|just for you two)/i.test(all)) reasons.push('\"After dark\" needs a gentle explanation');\nif (/(aanya|rohan)\\s+(said|says|loved|told us)/i.test(all) && channel === 'post') reasons.push('Aanya and Rohan are demo characters; no testimonial claims');\nif (/!{2,}|\\b[A-Z]{5,}\\b/.test(all.replace(/\\b[A-Z]{2}-[A-Z0-9]{6}\\b/g, ''))) reasons.push('shouting (!! or ALL CAPS)');\n\nconst prompt = `You check copy for Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. Never pushy, never guilt-tripping, no fake urgency, no hype words.\nReturn ONLY JSON: {\"pass\": boolean, \"reasons\": string[], \"tone\": \"cosy\"|\"neutral\"|\"pushy\"|\"guilty\"}.\nFail if the tone is pushy or guilty, if it pressures the reader, or if it promises something not stated.\nCopy (channel: ${channel}):\n\"\"\"${all}\"\"\"`;\n\nreturn {\n  json: {\n    ...$json,\n    hard_pass: reasons.length === 0,\n    hard_reasons: reasons,\n    gemini_body: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },\n    },\n  },\n};\n"
+    "jsCode": "// S1 · node \"Hard rules\"  (Code node, Mode: Run Once for Each Item)\n// Input $json: { place, audience, type, message: { text, forward_text?, channel, first_stitches? } }\n//          or a bare { text, channel } (W1 public replies).\n// Output: the input plus { hard_pass, hard_reasons[] } and a ready Gemini critic request body.\nconst BANNED = ['unlock', 'revolutionis', 'revolutioniz', 'premium engagement', 'limited time', 'hurry', 'act now',\n  'last chance', \"don't miss\", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw'];\nconst LIMITS = { whatsapp: 300, reply: 900, email: 1500, post: 2200 };\nconst msg = $json.message || $json;\nconst channel = msg.channel || 'email';\nconst text = String(msg.text || '');\nconst fwd = String(msg.forward_text || '');\nconst all = [text, fwd].filter(Boolean).join('\\n\\n');\nconst lower = all.toLowerCase();\nconst reasons = [];\nfor (const w of BANNED) if (lower.includes(w)) reasons.push(`uses \"${w}\"`);\nif (text.length > (LIMITS[channel] || 1500)) reasons.push(`too long for ${channel}: ${text.length}/${LIMITS[channel] || 1500}`);\nif (fwd.length > LIMITS.whatsapp) reasons.push(`forward text too long for WhatsApp: ${fwd.length}/300`);\nif (msg.first_stitches && /stitches/i.test(all) && !/(currency|decorat)/i.test(all)) reasons.push('first mention of Stitches must say what they are');\nif (/after dark/i.test(all) && !/(opt|grown-up|just for you two)/i.test(all)) reasons.push('\"After dark\" needs a gentle explanation');\nif (/(aanya|rohan)\\s+(said|says|loved|told us)/i.test(all) && channel === 'post') reasons.push('Aanya and Rohan are demo characters; no testimonial claims');\n// an offer of free Plus must always carry its condition, or it becomes a promise we'd have to keep for everyone\nfor (const part of all.split(/\\n{2,}|(?<=[.?!])\\s+(?=\\d+\\.\\s)/)) {\n  if (/(2|two)\\s+weeks?\\s+of\\s+plus/i.test(part) && !/(within|in)\\s+(2|two|48)\\s*(days?|hours?)|by\\s+\\w+day|48[- ]hour|both\\s+opened|both\\s+open|plus is on/i.test(part)) {\n    reasons.push('offers 2 weeks of Plus without the join-within-2-days condition'); break;\n  }\n}\nif (/!{2,}|\\b[A-Z]{5,}\\b/.test(all.replace(/\\b[A-Z]{2}-[A-Z0-9]{6}\\b/g, ''))) reasons.push('shouting (!! or ALL CAPS)');\n\nconst prompt = `You check copy for Soultied, a cosy pixel-art room for long-distance couples.\nVoice: warm, calm, specific, a little playful. Never pushy, never guilt-tripping, no fake urgency, no hype words.\nReturn ONLY JSON: {\"pass\": boolean, \"reasons\": string[], \"tone\": \"cosy\"|\"neutral\"|\"pushy\"|\"guilty\"}.\nFail if the tone is pushy or guilty, if it pressures the reader, or if it promises something not stated.\nCopy (channel: ${channel}):\n\"\"\"${all}\"\"\"`;\n\nreturn {\n  json: {\n    ...$json,\n    hard_pass: reasons.length === 0,\n    hard_reasons: reasons,\n    gemini_body: {\n      contents: [{ role: 'user', parts: [{ text: prompt }] }],\n      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },\n    },\n  },\n};\n"
    }
   },
   {
-   "id": "n53-z227enxm",
+   "id": "n53-mqetwo2z",
    "name": "Gemini critic",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -383,7 +383,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n54-oqi40li8",
+   "id": "n54-7q1zej3r",
    "name": "Decide",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -397,7 +397,7 @@
    }
   },
   {
-   "id": "n55-kkze2ijo",
+   "id": "n55-q1xku767",
    "name": "Public draft row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -411,7 +411,7 @@
    }
   },
   {
-   "id": "n56-nlx9h89o",
+   "id": "n56-v18c5jok",
    "name": "Log draft",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -576,7 +576,7 @@
    }
   },
   {
-   "id": "n57-s6l6g8b2",
+   "id": "n57-3c1dyb3x",
    "name": "Inbox update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -590,7 +590,7 @@
    }
   },
   {
-   "id": "n58-7sphdz25",
+   "id": "n58-2mifir32",
    "name": "Save inbox",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -712,7 +712,7 @@
    }
   },
   {
-   "id": "n59-6n1ush65",
+   "id": "n59-cnhxvy60",
    "name": "Ask to approve",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

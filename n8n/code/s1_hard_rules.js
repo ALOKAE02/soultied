@@ -18,6 +18,12 @@ if (fwd.length > LIMITS.whatsapp) reasons.push(`forward text too long for WhatsA
 if (msg.first_stitches && /stitches/i.test(all) && !/(currency|decorat)/i.test(all)) reasons.push('first mention of Stitches must say what they are');
 if (/after dark/i.test(all) && !/(opt|grown-up|just for you two)/i.test(all)) reasons.push('"After dark" needs a gentle explanation');
 if (/(aanya|rohan)\s+(said|says|loved|told us)/i.test(all) && channel === 'post') reasons.push('Aanya and Rohan are demo characters; no testimonial claims');
+// an offer of free Plus must always carry its condition, or it becomes a promise we'd have to keep for everyone
+for (const part of all.split(/\n{2,}|(?<=[.?!])\s+(?=\d+\.\s)/)) {
+  if (/(2|two)\s+weeks?\s+of\s+plus/i.test(part) && !/(within|in)\s+(2|two|48)\s*(days?|hours?)|by\s+\w+day|48[- ]hour|both\s+opened|both\s+open|plus is on/i.test(part)) {
+    reasons.push('offers 2 weeks of Plus without the join-within-2-days condition'); break;
+  }
+}
 if (/!{2,}|\b[A-Z]{5,}\b/.test(all.replace(/\b[A-Z]{2}-[A-Z0-9]{6}\b/g, ''))) reasons.push('shouting (!! or ALL CAPS)');
 
 const prompt = `You check copy for Soultied, a cosy pixel-art room for long-distance couples.
