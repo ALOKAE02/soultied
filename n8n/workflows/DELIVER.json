@@ -2,7 +2,7 @@
  "name": "Deliver",
  "nodes": [
   {
-   "id": "nk-kaivctl3",
+   "id": "nk-kve2j1c4",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "nl-28knqgex",
+   "id": "nl-qbiea2zb",
    "name": "Recent sends",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -54,7 +54,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "nm-2egsav0b",
+   "id": "nm-m35m1hhm",
    "name": "With history",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -67,7 +67,7 @@
    }
   },
   {
-   "id": "nn-duk520b6",
+   "id": "nn-u8xbausj",
    "name": "Hard rules",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "no-4avho59k",
+   "id": "no-if43g679",
    "name": "Gemini critic",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -113,7 +113,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "np-ydeluvo9",
+   "id": "np-vbv3c7hj",
    "name": "Decide",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -127,7 +127,7 @@
    }
   },
   {
-   "id": "nr-op6qujjj",
+   "id": "nr-8nztb9e6",
    "name": "Brand ok?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -140,7 +140,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "nq-5fsfcmr3",
+       "id": "nq-odk6jkut",
        "leftValue": "={{ $json.brand_check }}",
        "rightValue": "pass",
        "operator": {
@@ -156,7 +156,7 @@
    }
   },
   {
-   "id": "ns-qq28x0df",
+   "id": "ns-16i68znp",
    "name": "Consent gate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -169,7 +169,7 @@
    }
   },
   {
-   "id": "nt-edrcimwx",
+   "id": "nt-wz60hnb6",
    "name": "Decision",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -185,7 +185,7 @@
    }
   },
   {
-   "id": "nu-mihcljmz",
+   "id": "nu-5fw2aiuf",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -207,7 +207,7 @@
    }
   },
   {
-   "id": "nv-t705w2i3",
+   "id": "nv-3puufgvr",
    "name": "Held row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -221,7 +221,7 @@
    }
   },
   {
-   "id": "nw-x21jtn10",
+   "id": "nw-0imd9oi2",
    "name": "Log held",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -386,7 +386,7 @@
    }
   },
   {
-   "id": "nx-1uyj3wwo",
+   "id": "nx-lq8qj1jn",
    "name": "Skip row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -400,7 +400,7 @@
    }
   },
   {
-   "id": "ny-7do4auyy",
+   "id": "ny-svmrbqci",
    "name": "Log skipped",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -565,7 +565,7 @@
    }
   },
   {
-   "id": "nz-dnhqwc4y",
+   "id": "nz-omu3wp8y",
    "name": "Gemini redraft",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -597,7 +597,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n10-orbjnbxj",
+   "id": "n10-9md7bnru",
    "name": "Take redraft",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -611,7 +611,7 @@
    }
   },
   {
-   "id": "n11-3mh9oksy",
+   "id": "n11-g8eecpcu",
    "name": "Hard rules 2",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -625,7 +625,7 @@
    }
   },
   {
-   "id": "n12-gu0nlvoc",
+   "id": "n12-kemryoc0",
    "name": "Gemini critic 2",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -657,7 +657,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n13-fta15jvu",
+   "id": "n13-hpxutfz2",
    "name": "Decide 2",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -671,7 +671,7 @@
    }
   },
   {
-   "id": "n15-n9lwhk85",
+   "id": "n15-mzr00n21",
    "name": "Brand ok 2?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -684,7 +684,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n14-hooykg71",
+       "id": "n14-i8y0k7tj",
        "leftValue": "={{ $json.brand_check }}",
        "rightValue": "pass",
        "operator": {
@@ -700,7 +700,7 @@
    }
   },
   {
-   "id": "n16-tsgaudcr",
+   "id": "n16-x6lmxu27",
    "name": "Needs person row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -714,7 +714,7 @@
    }
   },
   {
-   "id": "n17-em7w03vg",
+   "id": "n17-66ktts1m",
    "name": "Log needs person",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -879,7 +879,7 @@
    }
   },
   {
-   "id": "n18-ch5obxgd",
+   "id": "n18-jts1esl6",
    "name": "Ask a person",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

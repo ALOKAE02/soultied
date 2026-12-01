@@ -2,7 +2,7 @@
  "name": "W18 Watch-party bridge",
  "nodes": [
   {
-   "id": "n62-7l93q0y7",
+   "id": "n62-egj42rti",
    "name": "Webhook",
    "type": "n8n-nodes-base.webhook",
    "typeVersion": 2.2,
@@ -25,10 +25,10 @@
      "name": "Soultied secret"
     }
    },
-   "webhookId": "n61-n9d62ipo"
+   "webhookId": "n61-zjditx6d"
   },
   {
-   "id": "n63-sxe4peq1",
+   "id": "n63-9dzp0rb7",
    "name": "Bridge check",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -42,7 +42,7 @@
    }
   },
   {
-   "id": "n64-glnqq67u",
+   "id": "n64-kh4y1b92",
    "name": "Respond",
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.5,
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n66-36qap06j",
+   "id": "n66-oj55zhoo",
    "name": "Eligible?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -72,7 +72,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n65-kkkdqm7d",
+       "id": "n65-eeg5rtui",
        "leftValue": "={{ $json.eligible }}",
        "rightValue": "",
        "operator": {
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n67-l1bn0iz7",
+   "id": "n67-37smmv9j",
    "name": "Past bridge sends",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -128,7 +128,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n68-acafjm75",
+   "id": "n68-gew4hep5",
    "name": "Bridge message",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -141,7 +141,7 @@
    }
   },
   {
-   "id": "n69-7eu40vas",
+   "id": "n69-7l1zlmvy",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

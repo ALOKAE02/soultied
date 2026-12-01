@@ -2,7 +2,7 @@
  "name": "W16 Errors",
  "nodes": [
   {
-   "id": "n5i-y7isomab",
+   "id": "n5i-m5kp5tg4",
    "name": "Error Trigger",
    "type": "n8n-nodes-base.errorTrigger",
    "typeVersion": 1,
@@ -13,7 +13,7 @@
    "parameters": {}
   },
   {
-   "id": "n5j-z3x7vpjf",
+   "id": "n5j-3y4v7f5b",
    "name": "Alert",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

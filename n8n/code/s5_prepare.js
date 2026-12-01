@@ -60,7 +60,8 @@ return {
       msg_id, place_id: $json.place_id, workflow: $json.workflow, audience: $json.who, channel: 'email',
       draft: ($json.text + ($json.forward_text ? `
 
-↪ ${$json.forward_text}` : '')).slice(0, 1000), // the forwarded note too, so the founder can read it in the Sheet brand_check: $json.brand_check || 'pass', status: 'sent',
+↪ ${$json.forward_text}` : '')).slice(0, 1000), // the forwarded note too, so the founder can read it in the Sheet
+      brand_check: $json.brand_check || 'pass', status: 'sent',
       approver: 'template', approved_at: '', reason: DRY ? 'dry_run' : '', sent_at: new Date().toISOString(),
     },
     telegram_text: `📮 ${$json.workflow} → ${$json.who} (${$json.name})\n${$json.subject}\n\n${$json.text}${$json.forward_text ? `\n\n↪ ${$json.forward_text}` : ''}`,

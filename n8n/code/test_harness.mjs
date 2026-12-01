@@ -249,7 +249,8 @@ console.log('✓ S2 stays quiet with helpful messages when both opened Soultied 
 const s5b = run('s5_prepare.js', { json: { ...g(seatedP, 'welcome')[0], workflow: 'W6', step: 'welcome', subject: 'Hi', text: 'Hello' } }).json;
 assert.ok(s5b.resend_body.text.includes('?prefs=fewer&place=pl_test&who=builder') && s5b.resend_body.html.includes('?prefs=stop&amp;place=pl_test'));
 assert.ok(s5b.resend_body.headers['List-Unsubscribe'].includes('prefs=stop'));
-console.log('✓ S5 emails carry Fewer / Stop links and a List-Unsubscribe header');
+assert.equal(s5b.outbox_row.status, 'sent'); assert.equal(s5b.outbox_row.brand_check, 'pass');
+console.log('✓ S5 emails carry Fewer / Stop links and a List-Unsubscribe header, and log status + brand check');
 const pr = step({ ...seatedP }, { body: { event: 'prefs_changed', at: iso(Date.now()), place_id: 'pl_test', user_id: 'prefs_builder', country: '', timezone: '', source: 'email', channel: 'email', consent: { email: false, push: false }, props: { role: 'builder', level: 'fewer' } } });
 assert.equal(pr.builder_msg_level, 'fewer'); assert.equal(pr.builder_email, seatedP.builder_email); assert.equal(pr.builder_user_id, seatedP.builder_user_id);
 console.log('✓ W0 prefs_changed sets the level and leaves the profile alone');
