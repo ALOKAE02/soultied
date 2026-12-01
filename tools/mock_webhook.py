@@ -15,7 +15,7 @@ SECRET_HEADER = "X-Soultied-Secret"
 SECRET = "change-me-cosy-secret"
 EVENTS = {
     "signed_up", "place_created", "invite_shared", "partner_joined", "letter_opened",
-    "movie_night_started", "limit_reached", "plus_started", "went_quiet",
+    "movie_night_started", "limit_reached", "plus_started", "went_quiet", "prefs_changed",
 }
 REQUIRED = ["event", "at", "place_id", "user_id", "country", "timezone", "source", "channel", "consent"]
 seen = set()

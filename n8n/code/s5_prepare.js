@@ -12,6 +12,8 @@ const DRY = ENV.DRY_RUN !== 'false';
 const to = DRY ? ENV.TEST_INBOX : $json.email;
 const msg_id = [$json.place_id, $json.workflow, $json.step, $json.who].join(':');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// one click, no login: the site reads these and sends prefs_changed to W0, which S2 checks before every send
+const prefsLink = level => `${ENV.SITE_URL || ''}/?prefs=${level}&place=${encodeURIComponent($json.place_id)}&who=${encodeURIComponent($json.who)}`;
 const para = s => esc(s).split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;line-height:1.5">${p.replace(/\n/g, '<br>')}</p>`).join('');
 
 // the "forward card": a little paper card the builder forwards from their own WhatsApp
@@ -30,7 +32,9 @@ const html = `<!doctype html><html><body style="margin:0;background:#1a1214;padd
     ${para($json.text)}
     ${card}
     ${$json.link && !$json.forward_text ? `<p><a href="${esc($json.link)}" style="color:#8e2f28;font-weight:bold">Open our place</a></p>` : ''}
-    <p style="font-size:11px;color:#7a5a48;margin-top:18px">You get this because you said yes to emails about your place. <a href="${esc((ENV.SITE_URL || '') + '/?unsubscribe=' + $json.place_id)}" style="color:#7a5a48">Stop these</a>.</p>
+    <p style="font-size:11px;color:#7a5a48;margin-top:18px">You get this because you said yes to emails about your place.
+      <a href="${esc(prefsLink('fewer'))}" style="color:#7a5a48">Fewer messages</a> (only your invite, welcome and gifts) ·
+      <a href="${esc(prefsLink('stop'))}" style="color:#7a5a48">Stop all</a></p>
   </div></body></html>`;
 
 const resend_body = {
@@ -38,7 +42,10 @@ const resend_body = {
   to: [to],
   subject: (DRY ? '[DRY RUN] ' : '') + $json.subject,
   html,
-  text: $json.text + ($json.forward_text ? `\n\nTo forward:\n${$json.forward_text}` : ''),
+  text: $json.text + ($json.forward_text ? `\n\nTo forward:\n${$json.forward_text}` : '') +
+    `\n\nFewer messages: ${prefsLink('fewer')}\nStop all: ${prefsLink('stop')}`,
+  // mail apps show their own "Unsubscribe" button from this header
+  headers: { 'List-Unsubscribe': `<${prefsLink('stop')}>` },
   ...($json.ics ? { attachments: [{ filename: 'movie-night.ics', content: Buffer.from($json.ics).toString('base64') }] } : {}),
 };
 

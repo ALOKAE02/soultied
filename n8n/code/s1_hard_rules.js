@@ -3,7 +3,11 @@
 //          or a bare { text, channel } (W1 public replies).
 // Output: the input plus { hard_pass, hard_reasons[] } and a ready Gemini critic request body.
 const BANNED = ['unlock', 'revolutionis', 'revolutioniz', 'premium engagement', 'limited time', 'hurry', 'act now',
-  'last chance', "don't miss", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw'];
+  'last chance', "don't miss", 'only today', 'netflix logo', 'prime logo', 'sexy', 'nsfw',
+  // every message must carry something: no empty check-ins, no guilt, no fake urgency
+  'just checking in', 'checking in on you', 'just wanted to check', 'we miss you', 'we missed you', "haven't seen you",
+  'where have you been', 'where did you go', "don't forget", 'ending soon', 'expires soon', 'expiring soon',
+  'only a few left', 'last day to', 'before it’s gone', "before it's gone", 'you promised', 'you said you would'];
 const LIMITS = { whatsapp: 300, reply: 900, email: 1500, post: 2200 };
 const msg = $json.message || $json;
 const channel = msg.channel || 'email';

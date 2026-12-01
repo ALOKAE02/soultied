@@ -221,6 +221,53 @@ assert.ok(!JSON.stringify(pv).includes('@') && !JSON.stringify(pv).includes('+91
 assert.equal(run('w17_public_view.js', { json: {} }).json.found, false);
 console.log('✓ W17 returns partner + letter answers, never emails or phones');
 
+// --- messaging rule: brand phrases, stop/fewer, budget, quiet when active
+assert.equal(run('s1_hard_rules.js', { json: { text: 'Hi Aanya, just checking in. We miss you!', channel: 'email' } }).json.hard_pass, false);
+console.log('✓ S1 blocks "just checking in" and "we miss you"');
+const seatedP = { ...beforeNudge, status: 'first_week', partner_email: 'rohan@example.com', partner_consent_email: 'TRUE', partner_tz: 'America/Toronto' };
+const g = (place, type, history = [], audience = 'builder') => run('s2_consent_gate.js', { json: { place, audience, type, message: { subject: 's' }, history } }).map(i => i.json);
+assert.equal(g({ ...seatedP, builder_msg_level: 'stop' }, 'welcome')[0].reason, 'unsubscribed');
+assert.equal(g({ ...seatedP, builder_msg_level: 'fewer' }, 'limit_offer')[0].reason, 'fewer_messages');
+assert.equal(g({ ...seatedP, builder_msg_level: 'fewer' }, 'welcome')[0].decision, 'send_now');
+console.log('✓ S2 stop = nothing; fewer = earned messages only');
+const DAYD = 864e5 / Number(env.CLOCK_SPEED || 1); // the same clock the Code nodes read
+const sentAgo = (ms, who = 'builder') => ({ audience: who, status: 'sent', sent_at: iso(Date.now() - ms) });
+let d1 = g(seatedP, 'plan', [sentAgo(DAYD / 4)]);
+assert.equal(d1[0].decision, 'send_at'); assert.equal(d1[0].reason, 'budget_day');
+assert.equal(g(seatedP, 'trial_on', [sentAgo(DAYD / 4)])[0].decision, 'send_now');
+let d3 = g(seatedP, 'limit_offer', [sentAgo(DAYD * 1.5), sentAgo(DAYD * 2.5), sentAgo(DAYD * 3.5)]);
+assert.equal(d3[0].reason, 'budget_week_too_far');
+assert.equal(g(seatedP, 'plan', [sentAgo(DAYD / 4, 'partner')])[0].decision, 'send_now'); // the budget is per person
+console.log('✓ S2 budget: 1/day and 3/week per person; earned messages still go; over-budget waits or drops');
+const busy = { ...seatedP, builder_letter_at: iso(Date.now() - DAYD / 10), partner_letter_at: iso(Date.now() - DAYD / 10) };
+assert.equal(g(busy, 'quiet_nudge', [], 'both')[0].reason, 'both_active_today');
+assert.equal(g(busy, 'trial_on', [], 'both')[0].decision, 'send_now');
+console.log('✓ S2 stays quiet with helpful messages when both opened Soultied today');
+const s5b = run('s5_prepare.js', { json: { ...g(seatedP, 'welcome')[0], workflow: 'W6', step: 'welcome', subject: 'Hi', text: 'Hello' } }).json;
+assert.ok(s5b.resend_body.text.includes('?prefs=fewer&place=pl_test&who=builder') && s5b.resend_body.html.includes('?prefs=stop&amp;place=pl_test'));
+assert.ok(s5b.resend_body.headers['List-Unsubscribe'].includes('prefs=stop'));
+console.log('✓ S5 emails carry Fewer / Stop links and a List-Unsubscribe header');
+const pr = step({ ...seatedP }, { body: { event: 'prefs_changed', at: iso(Date.now()), place_id: 'pl_test', user_id: 'prefs_builder', country: '', timezone: '', source: 'email', channel: 'email', consent: { email: false, push: false }, props: { role: 'builder', level: 'fewer' } } });
+assert.equal(pr.builder_msg_level, 'fewer'); assert.equal(pr.builder_email, seatedP.builder_email); assert.equal(pr.builder_user_id, seatedP.builder_user_id);
+console.log('✓ W0 prefs_changed sets the level and leaves the profile alone');
+
+// --- W18 watch-party bridge
+const party = (min, n, hasPlace = false) => ({ body: { party_id: 'wp1', duration_min: min, has_shared_place: hasPlace,
+  participants: [{ user_id: 'u_a', has_account: true, name: 'Priya', email: 'p@example.com', consent_email: true, timezone: 'Asia/Kolkata' }, ...Array.from({ length: n - 1 }, (_, i) => ({ anon_id: 'anon' + i, has_account: false }))] } });
+const bc = run('w18_bridge_check.js', { json: party(112, 2) }).json;
+assert.equal(bc.eligible, true); assert.equal(bc.email_candidates, 1);
+assert.equal(run('w18_bridge_check.js', { json: party(10, 2) }).json.eligible, false);
+assert.equal(run('w18_bridge_check.js', { json: party(112, 3) }).json.eligible, false);
+assert.equal(run('w18_bridge_check.js', { json: party(112, 2, true) }).json.eligible, false);
+const bm = run('w18_bridge_message.js', { items: [], nodes: { 'Bridge check': bc } });
+assert.equal(bm.length, 1); assert.match(bm[0].json.message.text, /within 2 days, you get 2 weeks of Plus/);
+assert.ok(!/Priya|movie with|1 h/.test(bm[0].json.message.text));
+assert.equal(run('s1_hard_rules.js', { json: bm[0].json }).json.hard_pass, true);
+assert.equal(run('w18_bridge_message.js', { items: [{ msg_id: 'x', workflow: 'W18', status: 'sent', sent_at: iso(Date.now() - DAYD) }], nodes: { 'Bridge check': bc } }).length, 0);
+const later = run('w18_bridge_message.js', { items: [{ msg_id: 'x', workflow: 'W18', status: 'sent', sent_at: iso(Date.now() - 8 * DAYD) }], nodes: { 'Bridge check': bc } });
+assert.ok(!/Plus/.test(later[0].json.message.text));
+console.log('✓ W18: only 20+ min, exactly 2, no place; once a week; gift once per pair; neutral copy passes S1');
+
 // --- W15
 const w15 = run('w15_scoreboard.js', { items: [row, old, { place_id: 'p3', source: 'producthunt', status: 'invite_shared', invite_shared_at: iso(t0), cohort: 'A' }] });
 console.log('✓ W15\n' + w15[0].json.text);

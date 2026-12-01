@@ -27,7 +27,7 @@ export const CONFIG = {
   },
 };
 
-// The 9 events the n8n W0 intake accepts. Keep this list identical to the Validate node.
+// The events the n8n W0 intake accepts (the case's 9, plus prefs_changed). Keep this list identical to the Validate node.
 export const EVENTS = [
   'signed_up',
   'place_created',
@@ -38,6 +38,7 @@ export const EVENTS = [
   'limit_reached',
   'plus_started',
   'went_quiet',
+  'prefs_changed', // from the Fewer messages / Stop all links in every email
 ];
 
 export const COUNTRIES = [

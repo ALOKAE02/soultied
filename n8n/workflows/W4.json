@@ -2,7 +2,7 @@
  "name": "W4 Invite composer",
  "nodes": [
   {
-   "id": "n17-8vbgrzma",
+   "id": "n19-0bi7oh3w",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n18-wdox9s5v",
+   "id": "n1a-g6y2rjb2",
    "name": "Invite prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n19-loc33aoa",
+   "id": "n1b-phvsnde6",
    "name": "Gemini invites",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -61,7 +61,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n1a-sgn7hsrq",
+   "id": "n1c-u161sfdd",
    "name": "Pick invite",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -75,7 +75,7 @@
    }
   },
   {
-   "id": "n1b-0t4z24bl",
+   "id": "n1d-tznkwjy7",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

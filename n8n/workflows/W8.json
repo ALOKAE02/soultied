@@ -2,7 +2,7 @@
  "name": "W8 Quiet-week watcher",
  "nodes": [
   {
-   "id": "n3h-32etwjsv",
+   "id": "n3j-q807xn5g",
    "name": "Daily 6 PM",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
@@ -22,7 +22,7 @@
    }
   },
   {
-   "id": "n3i-h4yp72hh",
+   "id": "n3k-us0xjsfj",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -33,7 +33,7 @@
    "parameters": {}
   },
   {
-   "id": "n3j-fep00hw8",
+   "id": "n3l-hmwvyo0z",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -63,7 +63,7 @@
    }
   },
   {
-   "id": "n3k-yfphowwl",
+   "id": "n3m-am8hn63g",
    "name": "Quiet watch",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -76,7 +76,7 @@
    }
   },
   {
-   "id": "n3l-1dvxibdz",
+   "id": "n3n-oti2ynsj",
    "name": "Flatten updates",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n3m-9w511x0u",
+   "id": "n3o-u8rl45yi",
    "name": "Save places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -610,6 +610,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level",
+       "displayName": "builder_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level_at",
+       "displayName": "builder_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level",
+       "displayName": "partner_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level_at",
+       "displayName": "partner_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -625,7 +661,7 @@
    }
   },
   {
-   "id": "n3n-m24zs377",
+   "id": "n3p-svk331aj",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -641,7 +677,7 @@
    }
   },
   {
-   "id": "n3o-9yax2b5x",
+   "id": "n3q-e8xrh3sd",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -663,7 +699,7 @@
    }
   },
   {
-   "id": "n3p-8lql4tyy",
+   "id": "n3r-1qhi2dt2",
    "name": "Win-back input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -677,7 +713,7 @@
    }
   },
   {
-   "id": "n3q-ybeoqrex",
+   "id": "n3s-n5re3c2p",
    "name": "W12 Win-back",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

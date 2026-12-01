@@ -2,7 +2,7 @@
  "name": "W6 Welcome and first week",
  "nodes": [
   {
-   "id": "n1c-vg25ryx6",
+   "id": "n1e-wl2p3im5",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n1d-mg8zp2ev",
+   "id": "n1f-vg62iawp",
    "name": "Welcome",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n1f-l07n1pnm",
+   "id": "n1h-zzxwlxp1",
    "name": "Not sent before?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n1e-bcr6wh82",
+       "id": "n1g-cghsnhdq",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n1g-prnuhadl",
+   "id": "n1i-lxyhr0tl",
    "name": "Deliver welcome",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "n1h-ctd6hizk",
+   "id": "n1j-1x27mvb8",
    "name": "Stitches gift (mock)",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n1i-nx2y4ety",
+   "id": "n1k-xn39l1n1",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -109,7 +109,7 @@
    }
   },
   {
-   "id": "n1j-fzqvvw5j",
+   "id": "n1l-f47e6rwb",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -630,6 +630,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level",
+       "displayName": "builder_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level_at",
+       "displayName": "builder_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level",
+       "displayName": "partner_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level_at",
+       "displayName": "partner_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -645,7 +681,7 @@
    }
   },
   {
-   "id": "n1k-be8iyoa0",
+   "id": "n1m-xi9niowz",
    "name": "Plan input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -659,7 +695,7 @@
    }
   },
   {
-   "id": "n1l-h53ip625",
+   "id": "n1n-nfiieztk",
    "name": "First-week plan",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -673,7 +709,7 @@
    }
   },
   {
-   "id": "n1m-kksadg2a",
+   "id": "n1o-0vm3h090",
    "name": "Two plans",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -686,7 +722,7 @@
    }
   },
   {
-   "id": "n1n-fe0iq2ay",
+   "id": "n1p-hyegmyvo",
    "name": "Deliver plans",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

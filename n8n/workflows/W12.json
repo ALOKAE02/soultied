@@ -2,7 +2,7 @@
  "name": "W12 Win-back",
  "nodes": [
   {
-   "id": "n2e-vs8ds6sp",
+   "id": "n2g-yedvam6g",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n2f-enumkl9a",
+   "id": "n2h-7l0z8ks5",
    "name": "Win-back",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n2h-bxpkhbsk",
+   "id": "n2j-ryiq6r4m",
    "name": "First time?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n2g-y2muwfly",
+       "id": "n2i-ca8dca4c",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n2i-4rrddevy",
+   "id": "n2k-t62mzuy3",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "n2j-f56mxodp",
+   "id": "n2l-pe4zdbc9",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n2k-hxgpc1l5",
+   "id": "n2m-2w1ikglu",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -611,6 +611,42 @@
       {
        "id": "partner_letter_date",
        "displayName": "partner_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level",
+       "displayName": "builder_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level_at",
+       "displayName": "builder_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level",
+       "displayName": "partner_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level_at",
+       "displayName": "partner_msg_level_at",
        "required": false,
        "defaultMatch": false,
        "display": true,

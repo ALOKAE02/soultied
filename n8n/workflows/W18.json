@@ -1,0 +1,237 @@
+{
+ "name": "W18 Watch-party bridge",
+ "nodes": [
+  {
+   "id": "n62-6q7624q0",
+   "name": "Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "soultied/watch-party",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "http://localhost:5173,https://alokae02.github.io"
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "UZvMih11a4R8FFgc",
+     "name": "Soultied secret"
+    }
+   },
+   "webhookId": "n61-m7h9myfz"
+  },
+  {
+   "id": "n63-rs3zl0ot",
+   "name": "Bridge check",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W18 · node \"Bridge check\"  (Code node, Mode: Run Once for Each Item) — after the watch-party Webhook.\n// Input: the extension's watch_party_ended event (mocked in the demo until Soultied adds it):\n//   { party_id, ended_at, duration_min, has_shared_place, participants: [{ user_id | anon_id, has_account, name, email, consent_email, timezone, country }] }\n// Output: whether this pair qualifies, who we may email, and a stable key for the pair.\nconst b = $json.body || {};\nconst ps = Array.isArray(b.participants) ? b.participants : [];\nconst reasons = [];\nif ((Number(b.duration_min) || 0) < 20) reasons.push('shorter than 20 minutes, so a test rather than a movie night');\nif (ps.length !== 2) reasons.push('not exactly 2 people (group watch parties are skipped)');\nif (b.has_shared_place === true || String(b.has_shared_place).toLowerCase() === 'true') reasons.push('this pair already has a place');\nconst ids = ps.map(p => String(p.user_id || p.anon_id || '')).filter(Boolean).sort();\nif (ids.length !== ps.length) reasons.push('a participant has no id');\nconst pair_key = 'wp_' + ids.join('_').replace(/[^A-Za-z0-9_]/g, '').slice(0, 56);\n// only signed-up people who said yes to email; anonymous extension users only ever see the in-extension card\nconst reachable = ps.filter(p => p.has_account && p.email && (p.consent_email === true || String(p.consent_email).toLowerCase() === 'true'));\nreturn {\n  json: {\n    eligible: reasons.length === 0, reasons, pair_key, party_id: String(b.party_id || ''),\n    in_extension_card: reasons.length === 0, // shown to both at the end of the movie, once the product adds the card\n    reachable, email_candidates: reachable.length,\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n64-hk7pfy5w",
+   "name": "Respond",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ ok: true, eligible: $json.eligible, reasons: $json.reasons, in_extension_card: $json.in_extension_card, email_candidates: $json.email_candidates }) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  },
+  {
+   "id": "n66-bhfvco0p",
+   "name": "Eligible?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "conditions": {
+     "options": "__IFOPTS__",
+     "conditions": [
+      {
+       "id": "n65-8gxg0zrs",
+       "leftValue": "={{ $json.eligible }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "looseTypeValidation": true,
+    "options": {}
+   }
+  },
+  {
+   "id": "n67-ebio5khe",
+   "name": "Past bridge sends",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    960,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "outbox"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $('Bridge check').item.json.pair_key }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n68-csihmrah",
+   "name": "Bridge message",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1200,
+    0
+   ],
+   "parameters": {
+    "jsCode": "// W18 · node \"Bridge message\"  (Code node, Mode: Run Once for All Items) — after \"Past bridge sends\" (outbox rows for this pair).\n// Applies the pacing rules (once per pair a week; the gift once per pair, ever), then builds one Deliver item.\n// The copy names no one and says nothing about what they watched: two people watching together is not proof they're a couple.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst c = $('Bridge check').first().json;\nconst DAY = 864e5 / Number(ENV.CLOCK_SPEED || 1);\nconst rows = $input.all().map(i => i.json).filter(r => r.msg_id);\nconst bridgeSends = rows.filter(r => r.workflow === 'W18' && /^sent/.test(String(r.status)) && r.sent_at);\nif (bridgeSends.some(r => Date.now() - Date.parse(r.sent_at) < 7 * DAY)) return []; // already prompted this week\nif (!c.reachable.length) return []; // nobody we may email: the in-extension card is the only touch\nconst giftOpen = bridgeSends.length === 0; // the 48-hour gift is offered to a pair once, ever\nconst [a, b] = c.reachable;\nconst link = `${ENV.SITE_URL}/?src=extension_bridge&ref=${encodeURIComponent(c.pair_key)}`;\nconst text = `That was a good movie night. Want a place to keep doing this together?\n\nA little room of your own: a letter to open each day, games for two, and every movie night on the same couch.${giftOpen ? `\n\nBuild it together: if you're both in within 2 days, you get 2 weeks of Plus.` : ''}`;\nconst place = {\n  place_id: c.pair_key, status: b ? 'seated' : 'created', source: 'extension_bridge', offer_flags: '{}', nudges_sent: 0,\n  builder_name: a.name || '', builder_email: a.email, builder_tz: a.timezone || 'Asia/Kolkata', consent_email: true,\n  ...(b ? { partner_name: b.name || '', partner_email: b.email, partner_tz: b.timezone || 'Asia/Kolkata', partner_consent_email: true } : {}),\n};\nreturn [{\n  json: {\n    place, audience: b ? 'both' : 'builder', type: 'bridge',\n    history: rows.map(r => ({ audience: r.audience, status: r.status, sent_at: r.sent_at })),\n    message: { place_id: c.pair_key, workflow: 'W18', step: 'bridge_' + (c.party_id || 'x').slice(0, 20), subject: 'Keep this room for the two of you?', text, link, channel: 'email' },\n  },\n}];\n"
+   }
+  },
+  {
+   "id": "n69-3yaimbi3",
+   "name": "Deliver",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.1,
+   "position": [
+    1440,
+    0
+   ],
+   "parameters": {
+    "source": "database",
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "__ID_DELIVER__"
+    },
+    "mode": "each",
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Bridge check",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Bridge check": {
+   "main": [
+    [
+     {
+      "node": "Respond",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Respond": {
+   "main": [
+    [
+     {
+      "node": "Eligible?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Eligible?": {
+   "main": [
+    [
+     {
+      "node": "Past bridge sends",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Past bridge sends": {
+   "main": [
+    [
+     {
+      "node": "Bridge message",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Bridge message": {
+   "main": [
+    [
+     {
+      "node": "Deliver",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

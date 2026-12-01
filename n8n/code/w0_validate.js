@@ -1,7 +1,7 @@
 // W0 · node "Validate"  (Code node, Mode: Run Once for Each Item)
 // Input: the Webhook node output. Output: a clean event + dedupe_key, or valid:false with reasons.
 const EVENTS = ['signed_up', 'place_created', 'invite_shared', 'partner_joined', 'letter_opened',
-  'movie_night_started', 'limit_reached', 'plus_started', 'went_quiet'];
+  'movie_night_started', 'limit_reached', 'plus_started', 'went_quiet', 'prefs_changed'];
 const REQUIRED = ['event', 'at', 'place_id', 'user_id', 'country', 'timezone', 'source', 'channel', 'consent'];
 const COUNTRY_TZ = { IN: 'Asia/Kolkata', CA: 'America/Toronto', US: 'America/New_York', GB: 'Europe/London',
   AU: 'Australia/Sydney', DE: 'Europe/Berlin', IE: 'Europe/Dublin', NL: 'Europe/Amsterdam', AE: 'Asia/Dubai',

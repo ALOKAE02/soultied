@@ -2,7 +2,7 @@
  "name": "W9 Limit offer",
  "nodes": [
   {
-   "id": "n20-x10h17le",
+   "id": "n22-zstbrh2v",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n21-y7njv9ys",
+   "id": "n23-oadomf5t",
    "name": "Limit offer",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n23-qjg63n50",
+   "id": "n25-hhweg1q0",
    "name": "Not on Plus?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n22-7tv01gk0",
+       "id": "n24-bo8e9mz6",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n25-vtpktg21",
+   "id": "n27-f6q3jfc4",
    "name": "Codes needed?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -72,7 +72,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n24-vaylkswm",
+       "id": "n26-ylfb8ric",
        "leftValue": "={{ $json.codes_needed.length > 0 }}",
        "rightValue": "",
        "operator": {
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n26-c440cygm",
+   "id": "n28-hokua3rn",
    "name": "Codes to issue",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -102,7 +102,7 @@
    }
   },
   {
-   "id": "n27-evyvewbc",
+   "id": "n29-u1pcplax",
    "name": "Vault (S4)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -124,7 +124,7 @@
    }
   },
   {
-   "id": "n28-2c70wo0z",
+   "id": "n2a-9w271tky",
    "name": "Fill codes",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -137,7 +137,7 @@
    }
   },
   {
-   "id": "n29-gu14v53z",
+   "id": "n2b-f4c9o7ky",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -159,7 +159,7 @@
    }
   },
   {
-   "id": "n2a-8uucxkmn",
+   "id": "n2c-wnavbro7",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -172,7 +172,7 @@
    }
   },
   {
-   "id": "n2b-a2laf6i6",
+   "id": "n2d-u8rbqi5q",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -693,6 +693,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level",
+       "displayName": "builder_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level_at",
+       "displayName": "builder_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level",
+       "displayName": "partner_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level_at",
+       "displayName": "partner_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -708,7 +744,7 @@
    }
   },
   {
-   "id": "n2c-pfs56nh3",
+   "id": "n2e-05cp9tss",
    "name": "Issued codes",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -721,7 +757,7 @@
    }
   },
   {
-   "id": "n2d-god6odg7",
+   "id": "n2f-h9mu71m6",
    "name": "Mark issued",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,

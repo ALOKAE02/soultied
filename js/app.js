@@ -1,7 +1,7 @@
-import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js?v=4';
-import { Room, lookFor } from './room.js?v=4';
-import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js?v=4';
-import { runMock } from './mock.js?v=4';
+import { CONFIG, EVENTS, COUNTRIES, LETTERS, SERVICES, GAMES, ESCAPE_ROOMS } from './config.js?v=5';
+import { Room, lookFor } from './room.js?v=5';
+import { emit, send, buildPayload, settings, saveSettings, onLog, clearLog, lastSent, isoNow, deviceType } from './events.js?v=5';
+import { runMock } from './mock.js?v=5';
 
 // ---------------------------------------------------------------------------
 // tiny helpers
@@ -783,6 +783,16 @@ function renderDemo() {
     </div>
     <p class="small muted" id="mProg"></p>
     <div class="px-divider"></div>
+    <h3>Watch-party bridge (W18)</h3>
+    <p class="small muted">Pretends the extension just finished a watch party for two people with no shared place yet. One has an account and email consent; the other is anonymous, so only the in-extension card would reach them.</p>
+    <div class="row">
+      <label class="small">Minutes <input class="px-input" id="wpMin" type="number" min="1" value="112" style="width:5em"></label>
+      <label class="small">People <input class="px-input" id="wpPeople" type="number" min="1" max="6" value="2" style="width:4em"></label>
+      <label class="small">Email <input class="px-input" id="wpEmail" value="priya.mock@example.com" style="width:12em"></label>
+      <button class="px-btn px-btn--small" id="wpGo">Send watch_party_ended</button>
+    </div>
+    <p class="small muted" id="wpOut"></p>
+    <div class="px-divider"></div>
     <div class="card-head"><h3>Event log</h3><span class="row"><button class="px-btn px-btn--paper px-btn--small" id="logClear">Clear</button><button class="px-btn px-btn--paper px-btn--small" id="reset">Reset room</button></span></div>
     <div class="log" id="log"></div>`;
   $('#demoClose').onclick = () => { demo.hidden = true; };
@@ -818,6 +828,22 @@ function renderDemo() {
     await runMock(n, gap, (done, total, note) => { const el = $('#mProg'); if (el) el.textContent = `${done} / ${total} events sent${note ? ' · ' + note : ''}`; });
     const b = $('#mGo'); if (b) b.disabled = false;
   };
+  $('#wpGo').onclick = async () => {
+    const s = settings();
+    const url = s.webhookUrl.replace(/\/soultied\/events\/?$/, '/soultied/watch-party');
+    const n = Math.max(1, Math.min(6, +$('#wpPeople').value || 2));
+    const tz = guessTz(), cc = guessCountry(tz);
+    const people = Array.from({ length: n }, (_, i) => i === 0
+      ? { user_id: uid('u_ext'), has_account: true, name: 'Priya', email: $('#wpEmail').value.trim(), consent_email: true, timezone: tz, country: cc }
+      : { anon_id: uid('anon'), has_account: false });
+    const payload = { event: 'watch_party_ended', party_id: uid('wp'), ended_at: isoNow(), duration_min: +$('#wpMin').value || 0, has_shared_place: false, participants: people };
+    $('#wpOut').textContent = 'Sending…';
+    const e = await send(payload, { url, kind: 'watch_party' });
+    let r = {}; try { r = JSON.parse(e.response || '{}'); } catch { /* not json */ }
+    $('#wpOut').textContent = e.status === 200
+      ? (r.eligible ? `Eligible: the in-extension card shows to both, and ${r.email_candidates} signed-up person gets the email (through Deliver).` : `Skipped: ${(r.reasons || []).join('; ')}`)
+      : `Failed (${e.status}). Is W18 published?`;
+  };
   $('#logClear').onclick = () => clearLog();
   $('#reset').onclick = () => {
     if ($('#reset').dataset.armed !== '1') { $('#reset').dataset.armed = '1'; $('#reset').textContent = 'Tap again to reset'; return; }
@@ -851,10 +877,50 @@ function onLogRender() {
 }
 
 // ---------------------------------------------------------------------------
+// email preferences (?prefs=fewer|stop|all&place=…&who=…): one click, no login, applied straight away
+// ---------------------------------------------------------------------------
+const PREFS = {
+  all: ['Every note is back on', 'You will get letters, plans, gentle nudges and offers. Still at most one message a day.'],
+  fewer: ['Fewer messages, done', 'From now on you only get the essentials: your invite, your welcome and gifts you unlocked. No nudges, no offers.'],
+  stop: ['You will not hear from us', 'Nothing more by email. Your room stays exactly as it is, and you can come back any time.'],
+};
+async function renderPrefs() {
+  const level = PREFS[params.get('prefs')] ? params.get('prefs') : 'fewer';
+  const placeId = params.get('place') || '';
+  const who = params.get('who') === 'partner' ? 'partner' : 'builder';
+  const [title, body] = PREFS[level];
+  show(`<div class="card px-box px-shadow">
+    <div class="eyebrow">Your messages</div><h1>${esc(title)}</h1><p>${esc(body)}</p>
+    <p class="small muted" id="prefsState">Saving…</p>
+    <div class="px-divider"></div>
+    <div class="btnrow">
+      ${level !== 'all' ? '<button class="px-btn px-btn--paper px-btn--small" data-level="all">Keep everything</button>' : ''}
+      ${level !== 'fewer' ? '<button class="px-btn px-btn--paper px-btn--small" data-level="fewer">Only the essentials</button>' : ''}
+      ${level !== 'stop' ? '<button class="px-btn px-btn--paper px-btn--small" data-level="stop">Stop all</button>' : ''}
+      <a class="px-btn px-btn--sage px-btn--small" href="${esc(location.pathname)}">Go to our room</a>
+    </div></div>`, { dim: true });
+  layer.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => {
+    history.replaceState(null, '', `${location.pathname}?prefs=${b.dataset.level}&place=${encodeURIComponent(placeId)}&who=${who}`);
+    params.set('prefs', b.dataset.level); renderPrefs();
+  }));
+  if (!placeId) { $('#prefsState').textContent = 'This link is missing its room, so nothing changed. Use the link from your latest email.'; return; }
+  const local = getPlace(placeId);
+  if (local?.[who]) { local[who].msg_level = level; local[who].consent = { ...(local[who].consent || {}), email: level !== 'stop' }; savePlace(local); }
+  const res = await emit('prefs_changed', {
+    place: { place_id: placeId, source: 'email', channel: 'email' },
+    user: { user_id: `prefs_${who}`, role: who, name: '', email: '', country: '', timezone: '', consent: { email: level !== 'stop', push: false } },
+    props: { level },
+  });
+  const el = $('#prefsState');
+  if (el) el.textContent = res.status === 200 ? 'Saved. This applies to every message from now on.' : 'We could not save that just now. Please try the link again in a minute.';
+}
+
+// ---------------------------------------------------------------------------
 // boot
 // ---------------------------------------------------------------------------
 function boot() {
   closePanel();
+  if (params.get('prefs')) { $('#menuZone').hidden = true; $('#hud').hidden = true; syncRoom(); return renderPrefs(); }
   if (params.get('join') && !(current()?.as === 'partner' && current()?.place_id === params.get('join') && getPlace(params.get('join'))?.partner)) {
     $('#menuZone').hidden = true; $('#hud').hidden = true;
     return renderJoin();

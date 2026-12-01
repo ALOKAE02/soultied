@@ -149,6 +149,11 @@ return [{ json: { code: r.code, status: 'reserved', place_id: t.place_id, issued
 // ---------- Deliver (S1 → S2 → S5) ----------
 W.DELIVER = wf('Deliver', [
   trigger(P(0, 0)),
+  // this place's past sends, so S2 can hold each person to 1 message a day and 3 a week across every channel
+  gsRead('Recent sends', 'outbox', [['place_id', '={{ $json.place.place_id }}']], P(0, 1)),
+  inline('With history', `const base = $('${TRIGGER}').first().json;
+const history = $input.all().map(i => i.json).filter(r => r.msg_id).map(r => ({ audience: r.audience, status: r.status, sent_at: r.sent_at }));
+return [{ json: { ...base, history } }];`, P(0, 2), 'all'),
   codeNode('Hard rules', code('s1_hard_rules.js'), P(1, 0)),
   gemini('Gemini critic', '$json.gemini_body', P(2, 0)),
   codeNode('Decide', code('s1_decide.js'), P(3, 0)),
@@ -173,7 +178,7 @@ return { json: { msg_id: [m.place_id, m.workflow, m.step, 'np'].join(':'), place
   gsAppendAuto('Log needs person', 'outbox', P(12, 2)),
   telegram('Ask a person', "={{ '🧐 Needs a person · ' + $('Needs person row').item.json.workflow + '\\nWhy: ' + $('Needs person row').item.json.reason + '\\n\\n' + $('Needs person row').item.json.draft }}", P(13, 2), BUTTONS("$('Needs person row').item.json.msg_id")),
 ], [
-  [TRIGGER, 'Hard rules'], ['Hard rules', 'Gemini critic'], ['Gemini critic', 'Decide'], ['Decide', 'Brand ok?'],
+  [TRIGGER, 'Recent sends'], ['Recent sends', 'With history'], ['With history', 'Hard rules'], ['Hard rules', 'Gemini critic'], ['Gemini critic', 'Decide'], ['Decide', 'Brand ok?'],
   ['Brand ok?', 'Consent gate'], ['Brand ok?', 'Gemini redraft', 1], ['Consent gate', 'Decision'],
   ['Decision', 'Send (S5)', 0], ['Decision', 'Held row', 1], ['Decision', 'Skip row', 2], ['Held row', 'Log held'], ['Skip row', 'Log skipped'],
   ['Gemini redraft', 'Take redraft'], ['Take redraft', 'Hard rules 2'], ['Hard rules 2', 'Gemini critic 2'], ['Gemini critic 2', 'Decide 2'],
@@ -496,8 +501,22 @@ W.W17 = wf('W17 Place sync', [
   respond('Respond', '={{ JSON.stringify($json) }}', 200, P(3, 0)),
 ], [['Webhook', 'Find place'], ['Find place', 'Public view'], ['Public view', 'Respond']]);
 
+// ---------- W18 Watch-party bridge (the only moment the second seat is already filled) ----------
+W.W18 = wf('W18 Watch-party bridge', [
+  node('Webhook', 'n8n-nodes-base.webhook', 2.2, {
+    httpMethod: 'POST', path: 'soultied/watch-party', authentication: 'headerAuth', responseMode: 'responseNode',
+    options: { allowedOrigins: 'http://localhost:5173,https://alokae02.github.io' },
+  }, P(0, 0), { credentials: CRED.secret, webhookId: id() }),
+  codeNode('Bridge check', code('w18_bridge_check.js'), P(1, 0)),
+  respond('Respond', "={{ JSON.stringify({ ok: true, eligible: $json.eligible, reasons: $json.reasons, in_extension_card: $json.in_extension_card, email_candidates: $json.email_candidates }) }}", 200, P(2, 0)),
+  ifNode('Eligible?', '={{ $json.eligible }}', OP.isTrue, P(3, 0)),
+  gsRead('Past bridge sends', 'outbox', [['place_id', "={{ $('Bridge check').item.json.pair_key }}"]], P(4, 0)),
+  codeNode('Bridge message', code('w18_bridge_message.js'), P(5, 0), 'all'),
+  exec('Deliver', 'DELIVER', P(6, 0)),
+], [['Webhook', 'Bridge check'], ['Bridge check', 'Respond'], ['Respond', 'Eligible?'], ['Eligible?', 'Past bridge sends'], ['Past bridge sends', 'Bridge message'], ['Bridge message', 'Deliver']]);
+
 mkdirSync(join(dir, 'workflows'), { recursive: true });
-const ORDER = ['S5', 'S4', 'DELIVER', 'W4', 'W6', 'W6B', 'W9', 'W12', 'W0', 'W5', 'W8', 'W14', 'W1', 'W15', 'W16', 'DELETE', 'W17'];
+const ORDER = ['S5', 'S4', 'DELIVER', 'W4', 'W6', 'W6B', 'W9', 'W12', 'W0', 'W5', 'W8', 'W14', 'W1', 'W15', 'W16', 'DELETE', 'W17', 'W18'];
 for (const k of ORDER) {
   writeFileSync(join(dir, 'workflows', `${k}.json`), JSON.stringify(W[k], null, 1));
   console.log(k.padEnd(8), W[k].name.padEnd(30), W[k].nodes.length, 'nodes', (JSON.stringify(W[k]).length / 1024).toFixed(1) + ' KB');

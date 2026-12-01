@@ -2,7 +2,7 @@
  "name": "W0 Event intake",
  "nodes": [
   {
-   "id": "n2l-xk4lclna",
+   "id": "n2n-x5urclso",
    "name": "Webhook",
    "type": "n8n-nodes-base.webhook",
    "typeVersion": 2.2,
@@ -28,7 +28,7 @@
    "webhookId": "67a41066-7cb2-4a01-803e-35d8761aad16"
   },
   {
-   "id": "n2m-eva8u1uh",
+   "id": "n2o-28ak5ksy",
    "name": "Validate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -38,11 +38,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W0 · node \"Validate\"  (Code node, Mode: Run Once for Each Item)\n// Input: the Webhook node output. Output: a clean event + dedupe_key, or valid:false with reasons.\nconst EVENTS = ['signed_up', 'place_created', 'invite_shared', 'partner_joined', 'letter_opened',\n  'movie_night_started', 'limit_reached', 'plus_started', 'went_quiet'];\nconst REQUIRED = ['event', 'at', 'place_id', 'user_id', 'country', 'timezone', 'source', 'channel', 'consent'];\nconst COUNTRY_TZ = { IN: 'Asia/Kolkata', CA: 'America/Toronto', US: 'America/New_York', GB: 'Europe/London',\n  AU: 'Australia/Sydney', DE: 'Europe/Berlin', IE: 'Europe/Dublin', NL: 'Europe/Amsterdam', AE: 'Asia/Dubai',\n  SG: 'Asia/Singapore', NZ: 'Pacific/Auckland', FR: 'Europe/Paris' };\n\nconst b = $json.body || {};\nconst errors = [];\nfor (const k of REQUIRED) if (!(k in b)) errors.push(`missing ${k}`);\nif (b.event && !EVENTS.includes(b.event)) errors.push(`unknown event ${b.event}`);\nif (b.at && isNaN(Date.parse(b.at))) errors.push('at is not ISO time');\n\n// fill gaps: a missing or invalid time zone falls back to the country's main zone\nlet tz = b.timezone || '';\nlet tz_flag = false;\ntry { if (!tz) throw 0; new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(); }\ncatch { tz = COUNTRY_TZ[b.country] || 'Asia/Kolkata'; tz_flag = true; }\n\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\nreturn {\n  json: {\n    valid: errors.length === 0,\n    errors,\n    event: b.event,\n    at: b.at ? new Date(b.at).toISOString() : null,\n    place_id: b.place_id,\n    user_id: b.user_id,\n    country: b.country || '',\n    timezone: tz,\n    tz_flag,\n    source: b.source || 'direct',\n    channel: b.channel || 'web',\n    consent_email: toBool(b.consent?.email),\n    consent_push: toBool(b.consent?.push),\n    props: b.props || {},\n    // there is no event id in the schema, and letter_opened repeats daily, so key on place + event + time\n    dedupe_key: `${b.place_id}|${b.event}|${b.at}`,\n    raw_json: JSON.stringify(b),\n  },\n};\n"
+    "jsCode": "// W0 · node \"Validate\"  (Code node, Mode: Run Once for Each Item)\r\n// Input: the Webhook node output. Output: a clean event + dedupe_key, or valid:false with reasons.\r\nconst EVENTS = ['signed_up', 'place_created', 'invite_shared', 'partner_joined', 'letter_opened',\r\n  'movie_night_started', 'limit_reached', 'plus_started', 'went_quiet', 'prefs_changed'];\r\nconst REQUIRED = ['event', 'at', 'place_id', 'user_id', 'country', 'timezone', 'source', 'channel', 'consent'];\r\nconst COUNTRY_TZ = { IN: 'Asia/Kolkata', CA: 'America/Toronto', US: 'America/New_York', GB: 'Europe/London',\r\n  AU: 'Australia/Sydney', DE: 'Europe/Berlin', IE: 'Europe/Dublin', NL: 'Europe/Amsterdam', AE: 'Asia/Dubai',\r\n  SG: 'Asia/Singapore', NZ: 'Pacific/Auckland', FR: 'Europe/Paris' };\r\n\r\nconst b = $json.body || {};\r\nconst errors = [];\r\nfor (const k of REQUIRED) if (!(k in b)) errors.push(`missing ${k}`);\r\nif (b.event && !EVENTS.includes(b.event)) errors.push(`unknown event ${b.event}`);\r\nif (b.at && isNaN(Date.parse(b.at))) errors.push('at is not ISO time');\r\n\r\n// fill gaps: a missing or invalid time zone falls back to the country's main zone\r\nlet tz = b.timezone || '';\r\nlet tz_flag = false;\r\ntry { if (!tz) throw 0; new Intl.DateTimeFormat('en-US', { timeZone: tz }).format(); }\r\ncatch { tz = COUNTRY_TZ[b.country] || 'Asia/Kolkata'; tz_flag = true; }\r\n\r\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\r\nreturn {\r\n  json: {\r\n    valid: errors.length === 0,\r\n    errors,\r\n    event: b.event,\r\n    at: b.at ? new Date(b.at).toISOString() : null,\r\n    place_id: b.place_id,\r\n    user_id: b.user_id,\r\n    country: b.country || '',\r\n    timezone: tz,\r\n    tz_flag,\r\n    source: b.source || 'direct',\r\n    channel: b.channel || 'web',\r\n    consent_email: toBool(b.consent?.email),\r\n    consent_push: toBool(b.consent?.push),\r\n    props: b.props || {},\r\n    // there is no event id in the schema, and letter_opened repeats daily, so key on place + event + time\r\n    dedupe_key: `${b.place_id}|${b.event}|${b.at}`,\r\n    raw_json: JSON.stringify(b),\r\n  },\r\n};\r\n"
    }
   },
   {
-   "id": "n2o-a2ikobdq",
+   "id": "n2q-i5nviera",
    "name": "Valid?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -55,7 +55,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n2n-t3giyi6w",
+       "id": "n2p-n497s67b",
        "leftValue": "={{ $json.valid }}",
        "rightValue": "",
        "operator": {
@@ -72,7 +72,7 @@
    }
   },
   {
-   "id": "n2p-e3f4an20",
+   "id": "n2r-l3nlclmb",
    "name": "Respond Invalid",
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.5,
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n2q-ksretnco",
+   "id": "n2s-q1he2xzg",
    "name": "Find duplicate",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -128,7 +128,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n2s-rcrjuuhs",
+   "id": "n2u-n1n9gysd",
    "name": "New?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -141,7 +141,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n2r-og2np698",
+       "id": "n2t-v8z3zvq1",
        "leftValue": "={{ $json.dedupe_key }}",
        "rightValue": "",
        "operator": {
@@ -158,7 +158,7 @@
    }
   },
   {
-   "id": "n2t-r3iqa6w8",
+   "id": "n2v-6he8fc9w",
    "name": "Respond duplicate",
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.5,
@@ -175,7 +175,7 @@
    }
   },
   {
-   "id": "n2u-2ppr1ose",
+   "id": "n2w-4rk2i6cn",
    "name": "Log event",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -275,7 +275,7 @@
    }
   },
   {
-   "id": "n2v-fljzdzsg",
+   "id": "n2x-y9851e9x",
    "name": "Get place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -314,7 +314,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n2w-h7gzpf19",
+   "id": "n2y-xj8m3pac",
    "name": "Merge state",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -324,11 +324,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W0 · node \"Merge state\"  (Code node, Mode: Run Once for Each Item)\n// Input $json = the existing `places` row from \"Get place\" (or {} for a new place).\n// Reads the event from the \"Validate\" node. Output = the full new `places` row to upsert.\n// Settings: CLOCK_SPEED (1 = real time; 720 = 6 h passes in 30 s for the video).\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst ev = $('Validate').item.json;\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\nconst H = 3600e3 / SPEED; // one \"hour\" on the demo clock\nconst old = $json && $json.place_id ? $json : {};\nconst row = { ...old };\ndelete row.row_number; // Google Sheets adds this when reading; it is not a column\nconst flags = (() => { try { return JSON.parse(old.offer_flags || '{}'); } catch { return {}; } })();\nconst num = v => Number(v || 0);\nconst t = Date.parse(ev.at);\n\n// new place: stable A/B cohort from a hash of place_id (A = curiosity invite, B = offer-led invite)\nif (!old.place_id) {\n  let h = 0; for (const c of ev.place_id) h = (h * 31 + c.charCodeAt(0)) >>> 0;\n  Object.assign(row, { place_id: ev.place_id, status: 'created', source: ev.source, channel: ev.channel,\n    ref: ev.props.ref || '', cohort: h % 2 ? 'B' : 'A', nudges_sent: 0, limit_hits: 0, created_at: ev.at });\n}\n\n// who sent it\nconst role = ev.event === 'partner_joined' || ev.user_id === old.partner_user_id || ev.props.role === 'partner' ? 'partner' : 'builder';\nconst p = role === 'partner' ? 'partner_' : 'builder_';\nrow[p + 'user_id'] = ev.user_id;\nif (ev.props.name) row[p + 'name'] = ev.props.name;\nif (ev.props.email) row[p + 'email'] = ev.props.email;\nif (ev.country) row[p + 'country'] = ev.country;\nrow[p + 'tz'] = ev.timezone;\nif (ev.props.device) row[p + 'device'] = ev.props.device;\nif (ev.props.phone) row[p + 'phone'] = \"'\" + ev.props.phone; // leading apostrophe keeps the + (Sheets would read it as a number)\nif ('telegram_ok' in ev.props) row[p + 'telegram_ok'] = !!ev.props.telegram_ok;\nif (role === 'builder') { row.consent_email = ev.consent_email; row.consent_push = ev.consent_push; }\nelse { row.partner_consent_email = ev.consent_email; row.partner_consent_push = ev.consent_push; }\nif (ev.tz_flag) row.tz_flag = true;\n\n// S3 seat-risk score: a tiny logistic model (weights trained on mock data; shows the mechanism, not accuracy)\nfunction risk(r, hoursSinceInvite = 0) {\n  const W = { bias: -0.3, producthunt: 0.9, search: 0.4, instagram: 0.3, reddit: 0, direct: -0.4, invite: -0.6, referral: -0.5,\n    phone: 0.25, laptop: -0.3, crossCountry: 0.45, perHour: 0.02, letterToday: -0.5 };\n  let z = W.bias + (W[r.source] ?? 0.2) + (W[r.builder_device] ?? 0);\n  z += r.partner_country && r.partner_country !== r.builder_country ? W.crossCountry : 0.2; // unknown partner country: mild\n  z += W.perHour * Math.min(hoursSinceInvite, 72);\n  if (r.builder_letter_at && Date.now() - Date.parse(r.builder_letter_at) < 24 * 3600e3) z += W.letterToday;\n  return Math.round(1000 / (1 + Math.exp(-z))) / 1000;\n}\n\nswitch (ev.event) {\n  case 'place_created':\n    row.created_at = row.created_at || ev.at;\n    if (ev.props.partner_name) row.partner_name = ev.props.partner_name;\n    if (ev.props.line) row.builder_line = ev.props.line;\n    row.risk_score = risk(row);\n    break;\n  case 'invite_shared':\n    if (!old.invite_shared_at) {\n      row.invite_shared_at = ev.at;\n      row.gift_deadline = new Date(t + 48 * H).toISOString();\n      if (!row.partner_joined_at) {\n        row.status = 'invite_shared';\n        row.next_action = 'nudge_1';\n        row.next_action_at = new Date(t + 6 * H).toISOString();\n      }\n      row.risk_score = risk(row);\n    }\n    break;\n  case 'partner_joined':\n    if (!old.partner_joined_at) {\n      row.partner_joined_at = ev.at;\n      if (row.invite_shared_at) row.hours_to_seat = Math.round((t - Date.parse(row.invite_shared_at)) / H * 100) / 100;\n      row.status = 'seated';\n      row.next_action = ''; row.next_action_at = ''; // cancels every remaining seat nudge\n      if (row.hours_to_seat !== undefined && row.hours_to_seat <= 48 && !flags.trial_issued) flags.trial_pending = true;\n      flags.welcome_due = true;\n    }\n    break;\n  case 'letter_opened': {\n    row[p + 'letter_at'] = ev.at;\n    // the latest answer, so the other person's browser can show it (W17 Place sync)\n    if (ev.props.answer) { row[p + 'letter_answer'] = ev.props.answer; row[p + 'letter_date'] = \"'\" + (ev.props.letter_date || ev.at.slice(0, 10)); }\n    const a = Date.parse(row.builder_letter_at || 0), b = Date.parse(row.partner_letter_at || 0);\n    if (a && b && Math.abs(a - b) <= 3 * 24 * H) {\n      row.last_letter_both_at = ev.at;\n      if (row.status === 'seated') row.status = 'first_week';\n      const days = (t - Date.parse(row.partner_joined_at || ev.at)) / (24 * H);\n      if (row.status === 'first_week' && days >= 7 && days <= 14) row.status = 'habit';\n      if (row.status === 'quiet') row.status = 'won_back';\n    }\n    break;\n  }\n  case 'movie_night_started': {\n    const m = ev.at.slice(0, 7);\n    row.movie_nights_month = row.movie_month === m ? num(row.movie_nights_month) + 1 : 1;\n    row.movie_month = m;\n    if (ev.props.movie_nights_month) row.movie_nights_month = ev.props.movie_nights_month;\n    break;\n  }\n  case 'limit_reached':\n    row.limit_hits = num(row.limit_hits) + 1;\n    break;\n  case 'plus_started':\n    row.plus_status = 'plus';\n    row.status = 'plus';\n    break;\n  case 'went_quiet':\n    if (!['plus', 'lost'].includes(row.status)) row.status = 'quiet';\n    break;\n}\n\nrow.offer_flags = JSON.stringify(flags);\nrow.last_event = ev.event;\nrow.last_event_at = ev.at;\nrow.updated_at = new Date().toISOString();\nreturn { json: row };\n"
+    "jsCode": "// W0 · node \"Merge state\"  (Code node, Mode: Run Once for Each Item)\r\n// Input $json = the existing `places` row from \"Get place\" (or {} for a new place).\r\n// Reads the event from the \"Validate\" node. Output = the full new `places` row to upsert.\r\n// Settings: CLOCK_SPEED (1 = real time; 720 = 6 h passes in 30 s for the video).\r\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\r\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\r\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\r\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\r\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\r\n// ----\r\nconst ev = $('Validate').item.json;\r\nconst SPEED = Number(ENV.CLOCK_SPEED || 1);\r\nconst H = 3600e3 / SPEED; // one \"hour\" on the demo clock\r\nconst old = $json && $json.place_id ? $json : {};\r\nconst row = { ...old };\r\ndelete row.row_number; // Google Sheets adds this when reading; it is not a column\r\nconst flags = (() => { try { return JSON.parse(old.offer_flags || '{}'); } catch { return {}; } })();\r\nconst num = v => Number(v || 0);\r\nconst t = Date.parse(ev.at);\r\n\r\n// new place: stable A/B cohort from a hash of place_id (A = curiosity invite, B = offer-led invite)\r\nif (!old.place_id) {\r\n  let h = 0; for (const c of ev.place_id) h = (h * 31 + c.charCodeAt(0)) >>> 0;\r\n  Object.assign(row, { place_id: ev.place_id, status: 'created', source: ev.source, channel: ev.channel,\r\n    ref: ev.props.ref || '', cohort: h % 2 ? 'B' : 'A', nudges_sent: 0, limit_hits: 0, created_at: ev.at });\r\n}\r\n\r\n// who sent it\r\nconst role = ev.event === 'partner_joined' || ev.user_id === old.partner_user_id || ev.props.role === 'partner' ? 'partner' : 'builder';\r\nconst p = role === 'partner' ? 'partner_' : 'builder_';\r\n// a preferences click carries no profile, so it must not overwrite the person's details\r\nif (ev.event !== 'prefs_changed') {\r\n  row[p + 'user_id'] = ev.user_id;\r\n  if (ev.props.name) row[p + 'name'] = ev.props.name;\r\n  if (ev.props.email) row[p + 'email'] = ev.props.email;\r\n  if (ev.country) row[p + 'country'] = ev.country;\r\n  row[p + 'tz'] = ev.timezone;\r\n  if (ev.props.device) row[p + 'device'] = ev.props.device;\r\n  if (ev.props.phone) row[p + 'phone'] = \"'\" + ev.props.phone; // leading apostrophe keeps the + (Sheets would read it as a number)\r\n  if ('telegram_ok' in ev.props) row[p + 'telegram_ok'] = !!ev.props.telegram_ok;\r\n  if (role === 'builder') { row.consent_email = ev.consent_email; row.consent_push = ev.consent_push; }\r\n  else { row.partner_consent_email = ev.consent_email; row.partner_consent_push = ev.consent_push; }\r\n  if (ev.tz_flag) row.tz_flag = true;\r\n}\r\n\r\n// S3 seat-risk score: a tiny logistic model (weights trained on mock data; shows the mechanism, not accuracy)\r\nfunction risk(r, hoursSinceInvite = 0) {\r\n  const W = { bias: -0.3, producthunt: 0.9, search: 0.4, instagram: 0.3, reddit: 0, direct: -0.4, invite: -0.6, referral: -0.5,\r\n    phone: 0.25, laptop: -0.3, crossCountry: 0.45, perHour: 0.02, letterToday: -0.5 };\r\n  let z = W.bias + (W[r.source] ?? 0.2) + (W[r.builder_device] ?? 0);\r\n  z += r.partner_country && r.partner_country !== r.builder_country ? W.crossCountry : 0.2; // unknown partner country: mild\r\n  z += W.perHour * Math.min(hoursSinceInvite, 72);\r\n  if (r.builder_letter_at && Date.now() - Date.parse(r.builder_letter_at) < 24 * 3600e3) z += W.letterToday;\r\n  return Math.round(1000 / (1 + Math.exp(-z))) / 1000;\r\n}\r\n\r\nswitch (ev.event) {\r\n  case 'place_created':\r\n    row.created_at = row.created_at || ev.at;\r\n    if (ev.props.partner_name) row.partner_name = ev.props.partner_name;\r\n    if (ev.props.line) row.builder_line = ev.props.line;\r\n    row.risk_score = risk(row);\r\n    break;\r\n  case 'invite_shared':\r\n    if (!old.invite_shared_at) {\r\n      row.invite_shared_at = ev.at;\r\n      row.gift_deadline = new Date(t + 48 * H).toISOString();\r\n      if (!row.partner_joined_at) {\r\n        row.status = 'invite_shared';\r\n        row.next_action = 'nudge_1';\r\n        row.next_action_at = new Date(t + 6 * H).toISOString();\r\n      }\r\n      row.risk_score = risk(row);\r\n    }\r\n    break;\r\n  case 'partner_joined':\r\n    if (!old.partner_joined_at) {\r\n      row.partner_joined_at = ev.at;\r\n      if (row.invite_shared_at) row.hours_to_seat = Math.round((t - Date.parse(row.invite_shared_at)) / H * 100) / 100;\r\n      row.status = 'seated';\r\n      row.next_action = ''; row.next_action_at = ''; // cancels every remaining seat nudge\r\n      if (row.hours_to_seat !== undefined && row.hours_to_seat <= 48 && !flags.trial_issued) flags.trial_pending = true;\r\n      flags.welcome_due = true;\r\n    }\r\n    break;\r\n  case 'letter_opened': {\r\n    row[p + 'letter_at'] = ev.at;\r\n    // the latest answer, so the other person's browser can show it (W17 Place sync)\r\n    if (ev.props.answer) { row[p + 'letter_answer'] = ev.props.answer; row[p + 'letter_date'] = \"'\" + (ev.props.letter_date || ev.at.slice(0, 10)); }\r\n    const a = Date.parse(row.builder_letter_at || 0), b = Date.parse(row.partner_letter_at || 0);\r\n    if (a && b && Math.abs(a - b) <= 3 * 24 * H) {\r\n      row.last_letter_both_at = ev.at;\r\n      if (row.status === 'seated') row.status = 'first_week';\r\n      const days = (t - Date.parse(row.partner_joined_at || ev.at)) / (24 * H);\r\n      if (row.status === 'first_week' && days >= 7 && days <= 14) row.status = 'habit';\r\n      if (row.status === 'quiet') row.status = 'won_back';\r\n    }\r\n    break;\r\n  }\r\n  case 'movie_night_started': {\r\n    const m = ev.at.slice(0, 7);\r\n    row.movie_nights_month = row.movie_month === m ? num(row.movie_nights_month) + 1 : 1;\r\n    row.movie_month = m;\r\n    if (ev.props.movie_nights_month) row.movie_nights_month = ev.props.movie_nights_month;\r\n    break;\r\n  }\r\n  case 'limit_reached':\r\n    row.limit_hits = num(row.limit_hits) + 1;\r\n    break;\r\n  case 'plus_started':\r\n    row.plus_status = 'plus';\r\n    row.status = 'plus';\r\n    break;\r\n  case 'prefs_changed': {\r\n    // from the \"Fewer messages\" / \"Stop all\" links: S2 reads this before every send\r\n    const level = ['all', 'fewer', 'stop'].includes(ev.props.level) ? ev.props.level : 'all';\r\n    row[p + 'msg_level'] = level;\r\n    row[p + 'msg_level_at'] = ev.at;\r\n    break;\r\n  }\r\n  case 'went_quiet':\r\n    if (!['plus', 'lost'].includes(row.status)) row.status = 'quiet';\r\n    break;\r\n}\r\n\r\nrow.offer_flags = JSON.stringify(flags);\r\nrow.last_event = ev.event;\r\nrow.last_event_at = ev.at;\r\nrow.updated_at = new Date().toISOString();\r\nreturn { json: row };\r\n"
    }
   },
   {
-   "id": "n2x-nrembgry",
+   "id": "n2z-rhwfjft4",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -849,6 +849,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level",
+       "displayName": "builder_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_msg_level_at",
+       "displayName": "builder_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level",
+       "displayName": "partner_msg_level",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_msg_level_at",
+       "displayName": "partner_msg_level_at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -864,7 +900,7 @@
    }
   },
   {
-   "id": "n2y-p3iz6qaz",
+   "id": "n30-1m1j2lx5",
    "name": "Respond OK",
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.5,
@@ -881,7 +917,7 @@
    }
   },
   {
-   "id": "n2z-49477vg5",
+   "id": "n31-7gyiqr73",
    "name": "Route payload",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -894,7 +930,7 @@
    }
   },
   {
-   "id": "n30-w68uhwm8",
+   "id": "n32-3c33ysit",
    "name": "Route",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -910,7 +946,7 @@
    }
   },
   {
-   "id": "n31-t821gnla",
+   "id": "n33-hwiez2i4",
    "name": "W4 Invite composer",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -932,7 +968,7 @@
    }
   },
   {
-   "id": "n32-3h5e6bb9",
+   "id": "n34-fo0atzjx",
    "name": "W6 Welcome",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -954,7 +990,7 @@
    }
   },
   {
-   "id": "n33-no7k75x0",
+   "id": "n35-851ez5lu",
    "name": "W6b Trial switch-on",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -976,7 +1012,7 @@
    }
   },
   {
-   "id": "n34-vu6k2kmo",
+   "id": "n36-80awwnru",
    "name": "W9 Limit offer",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -998,7 +1034,7 @@
    }
   },
   {
-   "id": "n35-l7pei3lx",
+   "id": "n37-lql4nfq9",
    "name": "W12 Win-back",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

@@ -28,17 +28,20 @@ if (!old.place_id) {
 // who sent it
 const role = ev.event === 'partner_joined' || ev.user_id === old.partner_user_id || ev.props.role === 'partner' ? 'partner' : 'builder';
 const p = role === 'partner' ? 'partner_' : 'builder_';
-row[p + 'user_id'] = ev.user_id;
-if (ev.props.name) row[p + 'name'] = ev.props.name;
-if (ev.props.email) row[p + 'email'] = ev.props.email;
-if (ev.country) row[p + 'country'] = ev.country;
-row[p + 'tz'] = ev.timezone;
-if (ev.props.device) row[p + 'device'] = ev.props.device;
-if (ev.props.phone) row[p + 'phone'] = "'" + ev.props.phone; // leading apostrophe keeps the + (Sheets would read it as a number)
-if ('telegram_ok' in ev.props) row[p + 'telegram_ok'] = !!ev.props.telegram_ok;
-if (role === 'builder') { row.consent_email = ev.consent_email; row.consent_push = ev.consent_push; }
-else { row.partner_consent_email = ev.consent_email; row.partner_consent_push = ev.consent_push; }
-if (ev.tz_flag) row.tz_flag = true;
+// a preferences click carries no profile, so it must not overwrite the person's details
+if (ev.event !== 'prefs_changed') {
+  row[p + 'user_id'] = ev.user_id;
+  if (ev.props.name) row[p + 'name'] = ev.props.name;
+  if (ev.props.email) row[p + 'email'] = ev.props.email;
+  if (ev.country) row[p + 'country'] = ev.country;
+  row[p + 'tz'] = ev.timezone;
+  if (ev.props.device) row[p + 'device'] = ev.props.device;
+  if (ev.props.phone) row[p + 'phone'] = "'" + ev.props.phone; // leading apostrophe keeps the + (Sheets would read it as a number)
+  if ('telegram_ok' in ev.props) row[p + 'telegram_ok'] = !!ev.props.telegram_ok;
+  if (role === 'builder') { row.consent_email = ev.consent_email; row.consent_push = ev.consent_push; }
+  else { row.partner_consent_email = ev.consent_email; row.partner_consent_push = ev.consent_push; }
+  if (ev.tz_flag) row.tz_flag = true;
+}
 
 // S3 seat-risk score: a tiny logistic model (weights trained on mock data; shows the mechanism, not accuracy)
 function risk(r, hoursSinceInvite = 0) {
@@ -108,6 +111,13 @@ switch (ev.event) {
     row.plus_status = 'plus';
     row.status = 'plus';
     break;
+  case 'prefs_changed': {
+    // from the "Fewer messages" / "Stop all" links: S2 reads this before every send
+    const level = ['all', 'fewer', 'stop'].includes(ev.props.level) ? ev.props.level : 'all';
+    row[p + 'msg_level'] = level;
+    row[p + 'msg_level_at'] = ev.at;
+    break;
+  }
   case 'went_quiet':
     if (!['plus', 'lost'].includes(row.status)) row.status = 'quiet';
     break;
