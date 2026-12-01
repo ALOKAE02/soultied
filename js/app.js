@@ -650,7 +650,7 @@ function renderMenu() {
     <div class="row">
       <span class="status"><span class="dot ${o ? 'on' : ''}"></span>${o ? `${esc(first(o.name))} is ${L[c.as === 'builder' ? 'partner' : 'builder'] ? 'home today' : 'resting'}` : `${esc(first(p.partner_name))}'s seat is saved`}</span>
       ${!p.partner ? `<button class="px-btn px-btn--sage px-btn--small" data-open="invite">Invite ${esc(first(p.partner_name))}</button>` : ''}
-      ${p.partner ? `<button class="px-btn px-btn--small" id="swap" title="Demo only: switch to the other seat">Playing as ${esc(first(me(p).name))} ⇄</button>` : `<span class="px-btn px-btn--small" style="cursor:default">${esc(first(me(p).name))}</span>`}
+      ${p.partner && !p.partner.remote && !p.builder.remote ? `<button class="px-btn px-btn--small" id="swap" title="Demo only: switch to the other seat">Playing as ${esc(first(me(p).name))} ⇄</button>` : `<span class="px-btn px-btn--small" style="cursor:default">${esc(first(me(p).name))}</span>`}
     </div>`;
   $('#menu').querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { openPanel(b.dataset.open); zone.classList.remove('open'); }));
   const swap = $('#swap');
@@ -673,6 +673,61 @@ function renderHud() {
 }
 
 function renderRoomChrome() { syncRoom(); renderMenu(); renderHud(); }
+
+// ---------------------------------------------------------------------------
+// cross-device sync: each browser keeps its own copy of the room, so it asks n8n (W17 Place sync)
+// whether the other person has joined, answered today's letter, or started Plus
+// ---------------------------------------------------------------------------
+const SYNC_EVERY = 20e3, SYNC_FOR = 30 * 60e3;
+const syncStarted = Date.now();
+let syncBusy = false;
+function syncUrl(placeId) {
+  const s = settings();
+  const base = s.webhookUrl.replace(/\/soultied\/events\/?$/, '/soultied/place');
+  return base === s.webhookUrl ? '' : `${base}?place_id=${encodeURIComponent(placeId)}`;
+}
+function needsSync(p) {
+  if (!p) return false;
+  if (!p.partner || p.builder?.user_id === 'u_builder') return true;
+  const c = current(); const otherRole = c?.as === 'builder' ? 'partner' : 'builder';
+  return !(p.letters?.[todayKey(p.builder.timezone)] || {})[otherRole];
+}
+async function syncPlace(force = false) {
+  const c = current(); const p = c && getPlace(c.place_id);
+  if (!p || syncBusy || (!force && !needsSync(p))) return;
+  const url = syncUrl(p.place_id); if (!url) return;
+  syncBusy = true;
+  try {
+    const s = settings();
+    const r = await fetch(url, { headers: { [s.secretHeader]: s.secret } }).then(x => x.json());
+    if (!r?.found) return;
+    const fresh = getPlace(p.place_id); if (!fresh) return;
+    let changed = false, joinedNow = false;
+    const asPerson = (o, role) => ({ user_id: o.user_id, role, name: o.name, country: o.country, timezone: o.timezone, consent: { email: false, push: false }, remote: true });
+    if (r.partner && !fresh.partner && c.as === 'builder') { fresh.partner = asPerson(r.partner, 'partner'); fresh.partner_joined_at = r.partner_joined_at; changed = joinedNow = true; }
+    if (r.builder && c.as === 'partner' && (fresh.builder?.user_id === 'u_builder' || !fresh.builder?.timezone)) { fresh.builder = asPerson(r.builder, 'builder'); changed = true; }
+    if (r.invite_shared_at && !fresh.invite_shared_at) { fresh.invite_shared_at = r.invite_shared_at; changed = true; }
+    const otherRole = c.as === 'builder' ? 'partner' : 'builder';
+    const o = r[otherRole];
+    const day = todayKey(fresh.builder.timezone);
+    if (o?.letter_answer && o.letter_date === day && !(fresh.letters?.[day] || {})[otherRole]) {
+      fresh.letters = fresh.letters || {}; fresh.letters[day] = { ...(fresh.letters[day] || {}), [otherRole]: o.letter_answer }; changed = true;
+      if (fireLit(fresh)) toast(`${first(o.name)} opened today's letter too. The fire is lit.`);
+    }
+    if (r.plus_status === 'plus' && fresh.plus?.plan !== 'yearly' && fresh.plus?.plan !== 'monthly') { fresh.plus = { plan: 'yearly', started_at: '', synced: true }; changed = true; }
+    if (r.plus_status === 'trial' && r.trial_until && !fresh.plus) { fresh.plus = { plan: 'trial', until: r.trial_until, synced: true }; changed = true; }
+    if (!changed) return;
+    savePlace(fresh);
+    renderRoomChrome();
+    if (joinedNow) {
+      const open = layer.querySelector('h2')?.textContent || '';
+      if (/^Save a seat/.test(open)) closePanel();
+      toast(`${first(fresh.partner.name)} just walked in. You're both home.`);
+    }
+  } catch { /* offline or n8n asleep: try again next time */ } finally { syncBusy = false; }
+}
+setInterval(() => { if (Date.now() - syncStarted < SYNC_FOR && !document.hidden) syncPlace(); }, SYNC_EVERY);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncPlace(); });
 
 // touch devices have no hover: tap the top edge to open the menu
 $('#menuZone').addEventListener('click', e => { if (e.target.id === 'menuZone') e.currentTarget.classList.toggle('open'); });
@@ -812,5 +867,6 @@ function boot() {
     return renderOnboarding();
   }
   renderRoomChrome();
+  syncPlace(true);
 }
 boot();

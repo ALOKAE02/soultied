@@ -2,7 +2,7 @@
  "name": "Deliver",
  "nodes": [
   {
-   "id": "nk-qjfiivxg",
+   "id": "nk-sipjyivi",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "nl-hct6o3uu",
+   "id": "nl-b6cqb9ev",
    "name": "Hard rules",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "nm-8gsebclc",
+   "id": "nm-okhninp8",
    "name": "Gemini critic",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -61,7 +61,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "nn-f7v29dqo",
+   "id": "nn-d4kp4g3y",
    "name": "Decide",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -75,7 +75,7 @@
    }
   },
   {
-   "id": "np-q9l0e73u",
+   "id": "np-cyuldkgt",
    "name": "Brand ok?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -88,7 +88,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "no-v1xc0ibv",
+       "id": "no-uml546ev",
        "leftValue": "={{ $json.brand_check }}",
        "rightValue": "pass",
        "operator": {
@@ -104,7 +104,7 @@
    }
   },
   {
-   "id": "nq-ktj27455",
+   "id": "nq-dmkcuosr",
    "name": "Consent gate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -117,7 +117,7 @@
    }
   },
   {
-   "id": "nr-t1cnsne1",
+   "id": "nr-jfkv4z4i",
    "name": "Decision",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -133,7 +133,7 @@
    }
   },
   {
-   "id": "ns-n3pgj14f",
+   "id": "ns-cqzcn7ri",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -155,7 +155,7 @@
    }
   },
   {
-   "id": "nt-17lcsqv7",
+   "id": "nt-yhu1gcp4",
    "name": "Held row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -169,7 +169,7 @@
    }
   },
   {
-   "id": "nu-43yfm04e",
+   "id": "nu-ehdko2pq",
    "name": "Log held",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -334,7 +334,7 @@
    }
   },
   {
-   "id": "nv-nc01laev",
+   "id": "nv-791cho7i",
    "name": "Skip row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -348,7 +348,7 @@
    }
   },
   {
-   "id": "nw-2hqbp0te",
+   "id": "nw-qkb6g5j3",
    "name": "Log skipped",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -513,7 +513,7 @@
    }
   },
   {
-   "id": "nx-whqzirp4",
+   "id": "nx-99b7rt0h",
    "name": "Gemini redraft",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -545,7 +545,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "ny-7hjwysdy",
+   "id": "ny-2dkc23ol",
    "name": "Take redraft",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -559,7 +559,7 @@
    }
   },
   {
-   "id": "nz-a9uej7hy",
+   "id": "nz-z86oodn6",
    "name": "Hard rules 2",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -573,7 +573,7 @@
    }
   },
   {
-   "id": "n10-g4cuxp1n",
+   "id": "n10-j4aszrjk",
    "name": "Gemini critic 2",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -605,7 +605,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n11-ktsn4uqz",
+   "id": "n11-6fdk2me3",
    "name": "Decide 2",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -619,7 +619,7 @@
    }
   },
   {
-   "id": "n13-ah2i4c27",
+   "id": "n13-3svvg33t",
    "name": "Brand ok 2?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -632,7 +632,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n12-ds4rwxo9",
+       "id": "n12-zv1at6rf",
        "leftValue": "={{ $json.brand_check }}",
        "rightValue": "pass",
        "operator": {
@@ -648,7 +648,7 @@
    }
   },
   {
-   "id": "n14-k4tjmdrb",
+   "id": "n14-x8s7s23t",
    "name": "Needs person row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -662,7 +662,7 @@
    }
   },
   {
-   "id": "n15-cqmpbgg3",
+   "id": "n15-a01am1zm",
    "name": "Log needs person",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -827,7 +827,7 @@
    }
   },
   {
-   "id": "n16-bekygob4",
+   "id": "n16-du0bwt2v",
    "name": "Ask a person",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

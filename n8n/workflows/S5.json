@@ -2,7 +2,7 @@
  "name": "S5 Send",
  "nodes": [
   {
-   "id": "n1-385evoj6",
+   "id": "n1-cjg3n61n",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n2-6fcfbod3",
+   "id": "n2-ap4rj9ty",
    "name": "Find sent",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -59,7 +59,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n4-0bbso9ro",
+   "id": "n4-u5ia8ajk",
    "name": "Not sent yet?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -72,7 +72,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n3-qc8m628i",
+       "id": "n3-1gcmy40e",
        "leftValue": "={{ $json.msg_id }}",
        "rightValue": "",
        "operator": {
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n5-gxmbulq3",
+   "id": "n5-vg2f6eb7",
    "name": "Recipient",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -103,7 +103,7 @@
    }
   },
   {
-   "id": "n6-zpve3nnj",
+   "id": "n6-m49d8d4z",
    "name": "Prepare send",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -117,7 +117,7 @@
    }
   },
   {
-   "id": "n8-xomp4kjb",
+   "id": "n8-nz4vm1el",
    "name": "Email on?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -130,7 +130,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n7-vqel5x53",
+       "id": "n7-i6uu6b68",
        "leftValue": "={{ $json.send_email }}",
        "rightValue": "",
        "operator": {
@@ -147,7 +147,7 @@
    }
   },
   {
-   "id": "n9-0rbn5c38",
+   "id": "n9-v32d5uip",
    "name": "Resend",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -179,7 +179,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "na-f2e3xiop",
+   "id": "na-d5w4c2hw",
    "name": "Outbox row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -193,7 +193,7 @@
    }
   },
   {
-   "id": "nb-ulz8xrgi",
+   "id": "nb-x139t77b",
    "name": "Log sent",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -358,7 +358,7 @@
    }
   },
   {
-   "id": "nd-h6qc8opx",
+   "id": "nd-54itdvn4",
    "name": "Copy to Telegram?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -371,7 +371,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "nc-qp7g19pb",
+       "id": "nc-mh6ouatu",
        "leftValue": "={{ $('Prepare send').item.json.copy_to_telegram }}",
        "rightValue": "",
        "operator": {
@@ -388,7 +388,7 @@
    }
   },
   {
-   "id": "ne-dwtcl1x5",
+   "id": "ne-3yro7x3a",
    "name": "Copy to Telegram",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

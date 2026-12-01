@@ -82,6 +82,8 @@ switch (ev.event) {
     break;
   case 'letter_opened': {
     row[p + 'letter_at'] = ev.at;
+    // the latest answer, so the other person's browser can show it (W17 Place sync)
+    if (ev.props.answer) { row[p + 'letter_answer'] = ev.props.answer; row[p + 'letter_date'] = "'" + (ev.props.letter_date || ev.at.slice(0, 10)); }
     const a = Date.parse(row.builder_letter_at || 0), b = Date.parse(row.partner_letter_at || 0);
     if (a && b && Math.abs(a - b) <= 3 * 24 * H) {
       row.last_letter_both_at = ev.at;

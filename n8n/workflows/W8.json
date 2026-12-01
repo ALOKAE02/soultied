@@ -2,7 +2,7 @@
  "name": "W8 Quiet-week watcher",
  "nodes": [
   {
-   "id": "n3h-p3ov698w",
+   "id": "n3h-32etwjsv",
    "name": "Daily 6 PM",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
@@ -22,7 +22,7 @@
    }
   },
   {
-   "id": "n3i-mz868pzr",
+   "id": "n3i-h4yp72hh",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -33,7 +33,7 @@
    "parameters": {}
   },
   {
-   "id": "n3j-mfz0qxjv",
+   "id": "n3j-fep00hw8",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -63,7 +63,7 @@
    }
   },
   {
-   "id": "n3k-yp9onedz",
+   "id": "n3k-yfphowwl",
    "name": "Quiet watch",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -76,7 +76,7 @@
    }
   },
   {
-   "id": "n3l-r6vo93cq",
+   "id": "n3l-1dvxibdz",
    "name": "Flatten updates",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n3m-0yoyrgyy",
+   "id": "n3m-9w511x0u",
    "name": "Save places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -574,6 +574,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_answer",
+       "displayName": "builder_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_date",
+       "displayName": "builder_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_answer",
+       "displayName": "partner_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_date",
+       "displayName": "partner_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -589,7 +625,7 @@
    }
   },
   {
-   "id": "n3n-r1n5eojc",
+   "id": "n3n-m24zs377",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -605,7 +641,7 @@
    }
   },
   {
-   "id": "n3o-pi5ldu1n",
+   "id": "n3o-9yax2b5x",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -627,7 +663,7 @@
    }
   },
   {
-   "id": "n3p-ret1l4y4",
+   "id": "n3p-8lql4tyy",
    "name": "Win-back input",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -641,7 +677,7 @@
    }
   },
   {
-   "id": "n3q-npiwzvs6",
+   "id": "n3q-ybeoqrex",
    "name": "W12 Win-back",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

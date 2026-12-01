@@ -2,7 +2,7 @@
  "name": "W15 Scoreboard and memo",
  "nodes": [
   {
-   "id": "n5a-mqe9uumu",
+   "id": "n5a-w220hpzc",
    "name": "Mondays 9 AM",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
@@ -25,7 +25,7 @@
    }
   },
   {
-   "id": "n5b-o9tr5vlo",
+   "id": "n5b-3ghdjcm8",
    "name": "Run by hand",
    "type": "n8n-nodes-base.manualTrigger",
    "typeVersion": 1,
@@ -36,7 +36,7 @@
    "parameters": {}
   },
   {
-   "id": "n5c-ah9kpsho",
+   "id": "n5c-8yloplar",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -66,7 +66,7 @@
    }
   },
   {
-   "id": "n5d-z7n2e3hn",
+   "id": "n5d-r2gfhne0",
    "name": "Scoreboard",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -79,7 +79,7 @@
    }
   },
   {
-   "id": "n5e-wphup4cg",
+   "id": "n5e-okjwwwoo",
    "name": "Gemini memo",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -111,7 +111,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n5f-k3frlaw7",
+   "id": "n5f-8uzkjczz",
    "name": "Send to founder",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

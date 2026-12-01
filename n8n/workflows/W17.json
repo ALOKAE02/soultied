@@ -1,0 +1,139 @@
+{
+ "name": "W17 Place sync",
+ "nodes": [
+  {
+   "id": "n5v-enuse2kx",
+   "name": "Webhook",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "httpMethod": "GET",
+    "path": "soultied/place",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "http://localhost:5173,https://alokae02.github.io"
+    }
+   },
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "UZvMih11a4R8FFgc",
+     "name": "Soultied secret"
+    }
+   },
+   "webhookId": "n5u-7zylvs8u"
+  },
+  {
+   "id": "n5w-asrdon71",
+   "name": "Find place",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.7,
+   "position": [
+    240,
+    0
+   ],
+   "parameters": {
+    "operation": "read",
+    "documentId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "1oK2cACHa0EgzvsgFW7c1DMq-DAnKm5d5mbKeQhI5OMU"
+    },
+    "sheetName": {
+     "__rl": true,
+     "mode": "name",
+     "value": "places"
+    },
+    "filtersUI": {
+     "values": [
+      {
+       "lookupColumn": "place_id",
+       "lookupValue": "={{ $json.query.place_id }}"
+      }
+     ]
+    },
+    "options": {}
+   },
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "BXlWQEgIDEfUotRo",
+     "name": "Sheets"
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "n5x-p4zukpuq",
+   "name": "Public view",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForEachItem",
+    "jsCode": "// W17 · node \"Public view\"  (Code node, Mode: Run Once for Each Item) — after \"Find place\".\n// Turns a `places` row into the small, safe summary each browser needs to stay in sync with the other person.\n// Never returns emails, phone numbers, Telegram chats or internal flags.\nconst r = $json || {};\nif (!r.place_id) return { json: { ok: false, found: false } };\nconst person = role => r[role + '_user_id'] ? {\n  user_id: r[role + '_user_id'], name: r[role + '_name'] || '', country: r[role + '_country'] || '', timezone: r[role + '_tz'] || '',\n  letter_answer: r[role + '_letter_answer'] || '', letter_date: String(r[role + '_letter_date'] || '').replace(/^'/, ''),\n} : null;\nreturn {\n  json: {\n    ok: true, found: true, place_id: r.place_id, status: r.status || '',\n    partner_name: r.partner_name || '',\n    builder: person('builder'),\n    partner: r.partner_joined_at ? person('partner') : null,\n    partner_joined_at: r.partner_joined_at || '',\n    invite_shared_at: r.invite_shared_at || '',\n    plus_status: r.plus_status || '', trial_until: r.trial_until || '',\n  },\n};\n"
+   }
+  },
+  {
+   "id": "n5y-wy5yv901",
+   "name": "Respond",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.5,
+   "position": [
+    720,
+    0
+   ],
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json) }}",
+    "options": {
+     "responseCode": 200
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Find place",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find place": {
+   "main": [
+    [
+     {
+      "node": "Public view",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Public view": {
+   "main": [
+    [
+     {
+      "node": "Respond",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}

@@ -2,7 +2,7 @@
  "name": "W12 Win-back",
  "nodes": [
   {
-   "id": "n2e-4pdxfuos",
+   "id": "n2e-vs8ds6sp",
    "name": "When Executed by Another Workflow",
    "type": "n8n-nodes-base.executeWorkflowTrigger",
    "typeVersion": 1.1,
@@ -15,7 +15,7 @@
    }
   },
   {
-   "id": "n2f-07gzeugu",
+   "id": "n2f-enumkl9a",
    "name": "Win-back",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -29,7 +29,7 @@
    }
   },
   {
-   "id": "n2h-q63nbx2h",
+   "id": "n2h-bxpkhbsk",
    "name": "First time?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -42,7 +42,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n2g-ld38qsul",
+       "id": "n2g-y2muwfly",
        "leftValue": "={{ $json.skip === true }}",
        "rightValue": "",
        "operator": {
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n2i-5nejq538",
+   "id": "n2i-4rrddevy",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -81,7 +81,7 @@
    }
   },
   {
-   "id": "n2j-c1qwkrhi",
+   "id": "n2j-f56mxodp",
    "name": "Place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -95,7 +95,7 @@
    }
   },
   {
-   "id": "n2k-dqitvp0f",
+   "id": "n2k-hxgpc1l5",
    "name": "Save place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -575,6 +575,42 @@
       {
        "id": "partner_tg_chat",
        "displayName": "partner_tg_chat",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_answer",
+       "displayName": "builder_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_date",
+       "displayName": "builder_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_answer",
+       "displayName": "partner_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_date",
+       "displayName": "partner_letter_date",
        "required": false,
        "defaultMatch": false,
        "display": true,

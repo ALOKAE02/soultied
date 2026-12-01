@@ -485,8 +485,19 @@ W.DELETE = wf('Delete my data', [
   ...['places', 'events_log', 'outbox'].flatMap(tab => [['Respond', `Find ${tab}`], [`Find ${tab}`, `Bottom-up ${tab}`], [`Bottom-up ${tab}`, `Delete ${tab}`]]),
 ]);
 
+// ---------- W17 Place sync (each browser asks: has my partner joined? did they answer today's letter?) ----------
+W.W17 = wf('W17 Place sync', [
+  node('Webhook', 'n8n-nodes-base.webhook', 2.2, {
+    httpMethod: 'GET', path: 'soultied/place', authentication: 'headerAuth', responseMode: 'responseNode',
+    options: { allowedOrigins: 'http://localhost:5173,https://alokae02.github.io' },
+  }, P(0, 0), { credentials: CRED.secret, webhookId: id() }),
+  gsRead('Find place', 'places', [['place_id', '={{ $json.query.place_id }}']], P(1, 0)),
+  codeNode('Public view', code('w17_public_view.js'), P(2, 0)),
+  respond('Respond', '={{ JSON.stringify($json) }}', 200, P(3, 0)),
+], [['Webhook', 'Find place'], ['Find place', 'Public view'], ['Public view', 'Respond']]);
+
 mkdirSync(join(dir, 'workflows'), { recursive: true });
-const ORDER = ['S5', 'S4', 'DELIVER', 'W4', 'W6', 'W6B', 'W9', 'W12', 'W0', 'W5', 'W8', 'W14', 'W1', 'W15', 'W16', 'DELETE'];
+const ORDER = ['S5', 'S4', 'DELIVER', 'W4', 'W6', 'W6B', 'W9', 'W12', 'W0', 'W5', 'W8', 'W14', 'W1', 'W15', 'W16', 'DELETE', 'W17'];
 for (const k of ORDER) {
   writeFileSync(join(dir, 'workflows', `${k}.json`), JSON.stringify(W[k], null, 1));
   console.log(k.padEnd(8), W[k].name.padEnd(30), W[k].nodes.length, 'nodes', (JSON.stringify(W[k]).length / 1024).toFixed(1) + ' KB');

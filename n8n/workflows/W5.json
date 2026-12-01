@@ -2,7 +2,7 @@
  "name": "W5 Seat clock (scheduler)",
  "nodes": [
   {
-   "id": "n36-2h5iec7w",
+   "id": "n36-b5ppfz0i",
    "name": "Every 30 seconds",
    "type": "n8n-nodes-base.scheduleTrigger",
    "typeVersion": 1.2,
@@ -22,7 +22,7 @@
    }
   },
   {
-   "id": "n37-3h2iapyh",
+   "id": "n37-by9bmrgp",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -52,7 +52,7 @@
    }
   },
   {
-   "id": "n38-qonaqvlb",
+   "id": "n38-8gla267z",
    "name": "Due nudges",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -65,7 +65,7 @@
    }
   },
   {
-   "id": "n39-b4ofgsds",
+   "id": "n39-5jh91ohk",
    "name": "Clock update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -78,7 +78,7 @@
    }
   },
   {
-   "id": "n3a-l89l102c",
+   "id": "n3a-12pstdcg",
    "name": "Save clock",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -563,6 +563,42 @@
        "display": true,
        "type": "string",
        "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_answer",
+       "displayName": "builder_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "builder_letter_date",
+       "displayName": "builder_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_answer",
+       "displayName": "partner_letter_answer",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "partner_letter_date",
+       "displayName": "partner_letter_date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true
       }
      ],
      "attemptToConvertTypes": false,
@@ -578,7 +614,7 @@
    }
   },
   {
-   "id": "n3b-ne3pmiu6",
+   "id": "n3b-tdn6rxrw",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -600,7 +636,7 @@
    }
   },
   {
-   "id": "n3c-xrp4rr1r",
+   "id": "n3c-zndpzkm9",
    "name": "Held messages",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -638,7 +674,7 @@
    }
   },
   {
-   "id": "n3d-rezy8mzr",
+   "id": "n3d-js4j9ef6",
    "name": "Due held",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -651,7 +687,7 @@
    }
   },
   {
-   "id": "n3e-y90ka9f4",
+   "id": "n3e-yfx1q7b5",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -673,7 +709,7 @@
    }
   },
   {
-   "id": "n3f-xtkybq88",
+   "id": "n3f-5fn2nbuu",
    "name": "Mark sent late",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -686,7 +722,7 @@
    }
   },
   {
-   "id": "n3g-dhwxqxrj",
+   "id": "n3g-qhj9p1g0",
    "name": "Update outbox",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,

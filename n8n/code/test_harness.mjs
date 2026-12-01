@@ -212,6 +212,15 @@ for (const okText of ['If you join within two days, we both get two weeks of Plu
 }
 console.log('✓ S1 rejects free Plus without its condition, accepts every conditional wording');
 
+// --- W17 sync view: names and answers, never contact details
+const rowL = step({ ...row }, payload('letter_opened', 'u_p', Date.now(), { answer: 'A Sunday movie', letter_date: '2026-12-01' }));
+assert.equal(rowL.partner_letter_answer, 'A Sunday movie');
+const pv = run('w17_public_view.js', { json: { ...rowL, partner_letter_date: "'2026-12-01", builder_phone: "'+91999", partner_email: 'x@y.z' } }).json;
+assert.equal(pv.partner.letter_answer, 'A Sunday movie'); assert.equal(pv.partner.letter_date, '2026-12-01');
+assert.ok(!JSON.stringify(pv).includes('@') && !JSON.stringify(pv).includes('+91'));
+assert.equal(run('w17_public_view.js', { json: {} }).json.found, false);
+console.log('✓ W17 returns partner + letter answers, never emails or phones');
+
 // --- W15
 const w15 = run('w15_scoreboard.js', { items: [row, old, { place_id: 'p3', source: 'producthunt', status: 'invite_shared', invite_shared_at: iso(t0), cohort: 'A' }] });
 console.log('✓ W15\n' + w15[0].json.text);
