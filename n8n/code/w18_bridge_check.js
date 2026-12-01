@@ -10,7 +10,9 @@ if (ps.length !== 2) reasons.push('not exactly 2 people (group watch parties are
 if (b.has_shared_place === true || String(b.has_shared_place).toLowerCase() === 'true') reasons.push('this pair already has a place');
 const ids = ps.map(p => String(p.user_id || p.anon_id || '')).filter(Boolean).sort();
 if (ids.length !== ps.length) reasons.push('a participant has no id');
-const pair_key = 'wp_' + ids.join('_').replace(/[^A-Za-z0-9_]/g, '').slice(0, 56);
+// a short, stable key for the pair (Telegram button data and msg_ids must stay under 64 bytes)
+let hsh = 2166136261; for (const ch of ids.join('|')) { hsh ^= ch.charCodeAt(0); hsh = Math.imul(hsh, 16777619) >>> 0; }
+const pair_key = 'wp_' + hsh.toString(36);
 // only signed-up people who said yes to email; anonymous extension users only ever see the in-extension card
 const reachable = ps.filter(p => p.has_account && p.email && (p.consent_email === true || String(p.consent_email).toLowerCase() === 'true'));
 return {

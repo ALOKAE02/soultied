@@ -25,7 +25,7 @@ return {
     reasons,
     // ready for the one redraft attempt (forward_text, if any, is rewritten too and must stay under 300 characters)
     redraft_body: pass ? null : {
-      contents: [{ role: 'user', parts: [{ text: `Rewrite this Soultied message so it is warm, calm and specific, with no hype, no urgency and no guilt. Keep every fact, name, date, price, code and link exactly. "text" stays under ${limit} characters, "forward_text" under 300.\nProblems to fix: ${reasons.join('; ')}.\nReturn ONLY JSON {"text": string, "forward_text": string}.\n\ntext: """${msg.text || ''}"""\nforward_text: """${msg.forward_text || ''}"""` }] }],
+      contents: [{ role: 'user', parts: [{ text: `Rewrite this Soultied message so it is warm, calm and specific, with no hype, no urgency and no guilt. Keep every fact, name, date, price, code and link exactly. Copy any sentence that mentions Plus, a price, a code or a deadline word for word, including its condition. "text" stays under ${limit} characters, "forward_text" under 300.\nProblems to fix: ${reasons.join('; ')}.\nReturn ONLY JSON {"text": string, "forward_text": string}.\n\ntext: """${msg.text || ''}"""\nforward_text: """${msg.forward_text || ''}"""` }] }],
       generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
     },
   },

@@ -34,6 +34,8 @@ const prompt = `You check copy for Soultied, a cosy pixel-art room for long-dist
 Voice: warm, calm, specific, a little playful. Never pushy, never guilt-tripping, no fake urgency, no hype words.
 Return ONLY JSON: {"pass": boolean, "reasons": string[], "tone": "cosy"|"neutral"|"pushy"|"guilty"}.
 Fail if the tone is pushy or guilty, if it pressures the reader, or if it promises something not stated.
+A real offer with its real condition is honest, not urgency: "if you join within 2 days", "until Thursday 9 PM", "for your first year" are fine.
+Fake urgency means countdowns, "hurry", "last chance", "only a few left" or invented scarcity.
 Copy (channel: ${channel}):
 """${all}"""`;
 

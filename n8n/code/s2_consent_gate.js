@@ -85,7 +85,7 @@ for (const input of $input.all().map(i => i.json)) {
     }
     if (earliest - now > MAX_DEFER_MS) { skip(budgetReason + '_too_far'); continue; }
     const at = nextWindow(r.tz, new Date(earliest));
-    const later = at.getTime() - now > 60e3;
+    const later = at.getTime() - now > 1000; // even a short wait is a wait (the demo clock makes a day 2 minutes)
     out.push({ ...r, decision: later ? 'send_at' : 'send_now', send_at: later ? at.toISOString() : '',
       reason: later ? (budgetReason || 'quiet_hours') : '', budget: { day: inDay.length, week: inWeek.length } });
   }

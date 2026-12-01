@@ -2,7 +2,7 @@
  "name": "W14 Telegram approvals",
  "nodes": [
   {
-   "id": "n3u-dh1lblws",
+   "id": "n3u-nz8jacek",
    "name": "Telegram Trigger",
    "type": "n8n-nodes-base.telegramTrigger",
    "typeVersion": 1.2,
@@ -23,10 +23,10 @@
      "name": "Soultied bot"
     }
    },
-   "webhookId": "n3t-dul35l7q"
+   "webhookId": "n3t-dnd7sh6j"
   },
   {
-   "id": "n3v-6ubp2j5w",
+   "id": "n3v-nl08auj9",
    "name": "Parse button",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -40,7 +40,7 @@
    }
   },
   {
-   "id": "n3w-w9m19oy4",
+   "id": "n3w-54yjzrtr",
    "name": "Action",
    "type": "n8n-nodes-base.switch",
    "typeVersion": 3.2,
@@ -56,7 +56,7 @@
    }
   },
   {
-   "id": "n3x-h5hh4p43",
+   "id": "n3x-4wf27a2f",
    "name": "Find draft",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -94,7 +94,7 @@
    }
   },
   {
-   "id": "n3z-i3i1lz0k",
+   "id": "n3z-psek53jb",
    "name": "Public?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -107,7 +107,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n3y-k4qis7it",
+       "id": "n3y-r399be9e",
        "leftValue": "={{ $json.audience }}",
        "rightValue": "public",
        "operator": {
@@ -123,7 +123,7 @@
    }
   },
   {
-   "id": "n40-rswstgc4",
+   "id": "n40-8g3q6c42",
    "name": "Approved to post",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -137,7 +137,7 @@
    }
   },
   {
-   "id": "n41-hxzii3dl",
+   "id": "n41-p21rsnbv",
    "name": "Approved email",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -151,7 +151,7 @@
    }
   },
   {
-   "id": "n42-j3j68fl3",
+   "id": "n42-n12uxalu",
    "name": "Save decision",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -318,7 +318,7 @@
    }
   },
   {
-   "id": "n43-mbb0w97o",
+   "id": "n43-52ydh03x",
    "name": "Rebuild message",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -331,7 +331,7 @@
    }
   },
   {
-   "id": "n44-2l3hovo2",
+   "id": "n44-y2xqqofg",
    "name": "Consent gate",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -340,11 +340,11 @@
     -180
    ],
    "parameters": {
-    "jsCode": "// S2 · Consent, preferences, budget and quiet-hours gate  (Code node in Deliver and W14, Mode: Run Once for All Items,\n// because it returns one item per recipient)\n// Input $json: { place: <places row>, audience: 'builder'|'partner'|'both', type: <message type>, message: {...},\n//                history?: [{ audience, status, sent_at }] (this place's outbox rows, read at the start of Deliver) }\n// Output: one item per recipient = the message + { who, email, name, tz, decision: 'send_now'|'send_at'|'skip', send_at, reason }\n//\n// The rule: message only when it helps the two of them do something together that they haven't done yet.\n//  - Tiers: earned (they asked for it or unlocked it) always go out; helpful and commercial respect every limit below.\n//  - Preferences: \"stop\" = nothing; \"fewer\" = earned messages only.\n//  - Budget per person, across all channels: at most 1 message a day and 3 a week. Earned messages count toward it\n//    but are never blocked by it; helpful and commercial ones wait for the next free slot (dropped if that is > 3 days away).\n//  - Quiet when active: if both opened Soultied today, helpful messages are not sent.\n//  - Lifetime caps (seat nudges, bonus night, win-back) and quiet hours 9 AM to 9:30 PM in the reader's time zone.\n// Caps: callers pass `place` as it was BEFORE this message (nudges_sent, offer_flags.sent), so n already sent\n// means this one is number n+1 and is allowed while n < cap.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst CAPS = { seat_nudge: 3, seat_rescue: 1, quiet_nudge: 1, one_sided: 1, win_back: 1, date_night: 1, bonus_night: 1 };\nconst TIER = {\n  invite: 'earned', welcome: 'earned', trial_on: 'earned', tg_welcome: 'earned',\n  seat_nudge: 'helpful', seat_rescue: 'helpful', plan: 'helpful', quiet_nudge: 'helpful', one_sided: 'helpful',\n  win_back: 'helpful', date_night: 'helpful', bridge: 'helpful',\n  bonus_night: 'commercial', limit_offer: 'commercial',\n};\n// a \"day\" follows the demo clock, like the seat nudges (CLOCK_SPEED 720: one day passes in 2 minutes)\nconst DAY_MS = 864e5 / Number(ENV.CLOCK_SPEED || 1), MAX_PER_DAY = 1, MAX_PER_WEEK = 3, MAX_DEFER_MS = 3 * DAY_MS;\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\nconst SEATED = ['seated', 'first_week', 'habit', 'active', 'trial', 'plus', 'quiet', 'won_back'];\n\nfunction localMinutes(date, tz) {\n  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);\n  const h = +parts.find(p => p.type === 'hour').value, m = +parts.find(p => p.type === 'minute').value;\n  return h * 60 + m;\n}\n// the first moment at or after `from` that falls inside 9 AM to 9:30 PM in tz\nfunction nextWindow(tz, from = new Date()) {\n  const START = 9 * 60, END = 21 * 60 + 30;\n  const mins = localMinutes(from, tz);\n  if (ENV.QUIET_HOURS_OFF === 'true' || (mins >= START && mins <= END)) return from;\n  const wait = mins < START ? START - mins : 24 * 60 - mins + START;\n  return new Date(from.getTime() + wait * 60e3);\n}\n\nconst now = Date.now();\nconst out = [];\nfor (const input of $input.all().map(i => i.json)) {\n  const { place, audience, type, message = {} } = input;\n  const history = Array.isArray(input.history) ? input.history : [];\n  const tier = TIER[type] || 'helpful';\n  const flags = (() => { try { return JSON.parse(place.offer_flags || '{}'); } catch { return {}; } })();\n  const sent = { ...(flags.sent || {}) };\n  if (type === 'seat_nudge' || type === 'seat_rescue') sent.seat_nudge = Number(place.nudges_sent || 0);\n  const recent = t => t && now - Date.parse(t) < DAY_MS;\n  const bothActiveToday = recent(place.builder_letter_at) && recent(place.partner_letter_at);\n\n  const who = audience === 'both' ? ['builder', 'partner'] : [audience];\n  for (const w of who) {\n    const pre = w + '_';\n    const consent = w === 'builder' ? toBool(place.consent_email) : toBool(place.partner_consent_email);\n    const level = String(place[pre + 'msg_level'] || 'all').toLowerCase();\n    const r = { ...message, brand_check: input.brand_check || 'pass', place_id: place.place_id, who: w, email: place[pre + 'email'] || '',\n      name: place[pre + 'name'] || '', tz: place[pre + 'tz'] || 'Asia/Kolkata', type, tier };\n    const skip = reason => out.push({ ...r, decision: 'skip', reason });\n\n    if (w === 'partner' && !SEATED.includes(place.status)) { skip('partner_not_seated'); continue; }\n    if (level === 'stop') { skip('unsubscribed'); continue; }\n    if (level === 'fewer' && tier !== 'earned') { skip('fewer_messages'); continue; }\n    if (!consent) { skip('skipped_no_consent'); continue; }\n    if (!r.email) { skip('no_email'); continue; }\n    if (CAPS[type] !== undefined && (sent[type] || 0) >= CAPS[type]) { skip('cap_reached'); continue; }\n    if (tier === 'helpful' && bothActiveToday) { skip('both_active_today'); continue; }\n\n    // budget: this person's sends in the last day and week, across every channel\n    const mine = history.filter(h => h.audience === w && /^sent/.test(String(h.status)) && h.sent_at && !isNaN(Date.parse(h.sent_at)))\n      .map(h => Date.parse(h.sent_at)).sort((a, b) => a - b);\n    const inDay = mine.filter(t => now - t < DAY_MS), inWeek = mine.filter(t => now - t < 7 * DAY_MS);\n    let earliest = now, budgetReason = '';\n    if (tier !== 'earned') {\n      if (inDay.length >= MAX_PER_DAY) { earliest = Math.max(earliest, inDay[inDay.length - MAX_PER_DAY] + DAY_MS); budgetReason = 'budget_day'; }\n      if (inWeek.length >= MAX_PER_WEEK) { earliest = Math.max(earliest, inWeek[inWeek.length - MAX_PER_WEEK] + 7 * DAY_MS); budgetReason = 'budget_week'; }\n    }\n    if (earliest - now > MAX_DEFER_MS) { skip(budgetReason + '_too_far'); continue; }\n    const at = nextWindow(r.tz, new Date(earliest));\n    const later = at.getTime() - now > 60e3;\n    out.push({ ...r, decision: later ? 'send_at' : 'send_now', send_at: later ? at.toISOString() : '',\n      reason: later ? (budgetReason || 'quiet_hours') : '', budget: { day: inDay.length, week: inWeek.length } });\n  }\n}\nreturn out.map(json => ({ json }));\n"
+    "jsCode": "// S2 · Consent, preferences, budget and quiet-hours gate  (Code node in Deliver and W14, Mode: Run Once for All Items,\r\n// because it returns one item per recipient)\r\n// Input $json: { place: <places row>, audience: 'builder'|'partner'|'both', type: <message type>, message: {...},\r\n//                history?: [{ audience, status, sent_at }] (this place's outbox rows, read at the start of Deliver) }\r\n// Output: one item per recipient = the message + { who, email, name, tz, decision: 'send_now'|'send_at'|'skip', send_at, reason }\r\n//\r\n// The rule: message only when it helps the two of them do something together that they haven't done yet.\r\n//  - Tiers: earned (they asked for it or unlocked it) always go out; helpful and commercial respect every limit below.\r\n//  - Preferences: \"stop\" = nothing; \"fewer\" = earned messages only.\r\n//  - Budget per person, across all channels: at most 1 message a day and 3 a week. Earned messages count toward it\r\n//    but are never blocked by it; helpful and commercial ones wait for the next free slot (dropped if that is > 3 days away).\r\n//  - Quiet when active: if both opened Soultied today, helpful messages are not sent.\r\n//  - Lifetime caps (seat nudges, bonus night, win-back) and quiet hours 9 AM to 9:30 PM in the reader's time zone.\r\n// Caps: callers pass `place` as it was BEFORE this message (nudges_sent, offer_flags.sent), so n already sent\r\n// means this one is number n+1 and is allowed while n < cap.\r\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\r\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\r\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\r\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\r\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\r\n// ----\r\nconst CAPS = { seat_nudge: 3, seat_rescue: 1, quiet_nudge: 1, one_sided: 1, win_back: 1, date_night: 1, bonus_night: 1 };\r\nconst TIER = {\r\n  invite: 'earned', welcome: 'earned', trial_on: 'earned', tg_welcome: 'earned',\r\n  seat_nudge: 'helpful', seat_rescue: 'helpful', plan: 'helpful', quiet_nudge: 'helpful', one_sided: 'helpful',\r\n  win_back: 'helpful', date_night: 'helpful', bridge: 'helpful',\r\n  bonus_night: 'commercial', limit_offer: 'commercial',\r\n};\r\n// a \"day\" follows the demo clock, like the seat nudges (CLOCK_SPEED 720: one day passes in 2 minutes)\r\nconst DAY_MS = 864e5 / Number(ENV.CLOCK_SPEED || 1), MAX_PER_DAY = 1, MAX_PER_WEEK = 3, MAX_DEFER_MS = 3 * DAY_MS;\r\nconst toBool = v => v === true || String(v).toLowerCase() === 'true';\r\nconst SEATED = ['seated', 'first_week', 'habit', 'active', 'trial', 'plus', 'quiet', 'won_back'];\r\n\r\nfunction localMinutes(date, tz) {\r\n  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(date);\r\n  const h = +parts.find(p => p.type === 'hour').value, m = +parts.find(p => p.type === 'minute').value;\r\n  return h * 60 + m;\r\n}\r\n// the first moment at or after `from` that falls inside 9 AM to 9:30 PM in tz\r\nfunction nextWindow(tz, from = new Date()) {\r\n  const START = 9 * 60, END = 21 * 60 + 30;\r\n  const mins = localMinutes(from, tz);\r\n  if (ENV.QUIET_HOURS_OFF === 'true' || (mins >= START && mins <= END)) return from;\r\n  const wait = mins < START ? START - mins : 24 * 60 - mins + START;\r\n  return new Date(from.getTime() + wait * 60e3);\r\n}\r\n\r\nconst now = Date.now();\r\nconst out = [];\r\nfor (const input of $input.all().map(i => i.json)) {\r\n  const { place, audience, type, message = {} } = input;\r\n  const history = Array.isArray(input.history) ? input.history : [];\r\n  const tier = TIER[type] || 'helpful';\r\n  const flags = (() => { try { return JSON.parse(place.offer_flags || '{}'); } catch { return {}; } })();\r\n  const sent = { ...(flags.sent || {}) };\r\n  if (type === 'seat_nudge' || type === 'seat_rescue') sent.seat_nudge = Number(place.nudges_sent || 0);\r\n  const recent = t => t && now - Date.parse(t) < DAY_MS;\r\n  const bothActiveToday = recent(place.builder_letter_at) && recent(place.partner_letter_at);\r\n\r\n  const who = audience === 'both' ? ['builder', 'partner'] : [audience];\r\n  for (const w of who) {\r\n    const pre = w + '_';\r\n    const consent = w === 'builder' ? toBool(place.consent_email) : toBool(place.partner_consent_email);\r\n    const level = String(place[pre + 'msg_level'] || 'all').toLowerCase();\r\n    const r = { ...message, brand_check: input.brand_check || 'pass', place_id: place.place_id, who: w, email: place[pre + 'email'] || '',\r\n      name: place[pre + 'name'] || '', tz: place[pre + 'tz'] || 'Asia/Kolkata', type, tier };\r\n    const skip = reason => out.push({ ...r, decision: 'skip', reason });\r\n\r\n    if (w === 'partner' && !SEATED.includes(place.status)) { skip('partner_not_seated'); continue; }\r\n    if (level === 'stop') { skip('unsubscribed'); continue; }\r\n    if (level === 'fewer' && tier !== 'earned') { skip('fewer_messages'); continue; }\r\n    if (!consent) { skip('skipped_no_consent'); continue; }\r\n    if (!r.email) { skip('no_email'); continue; }\r\n    if (CAPS[type] !== undefined && (sent[type] || 0) >= CAPS[type]) { skip('cap_reached'); continue; }\r\n    if (tier === 'helpful' && bothActiveToday) { skip('both_active_today'); continue; }\r\n\r\n    // budget: this person's sends in the last day and week, across every channel\r\n    const mine = history.filter(h => h.audience === w && /^sent/.test(String(h.status)) && h.sent_at && !isNaN(Date.parse(h.sent_at)))\r\n      .map(h => Date.parse(h.sent_at)).sort((a, b) => a - b);\r\n    const inDay = mine.filter(t => now - t < DAY_MS), inWeek = mine.filter(t => now - t < 7 * DAY_MS);\r\n    let earliest = now, budgetReason = '';\r\n    if (tier !== 'earned') {\r\n      if (inDay.length >= MAX_PER_DAY) { earliest = Math.max(earliest, inDay[inDay.length - MAX_PER_DAY] + DAY_MS); budgetReason = 'budget_day'; }\r\n      if (inWeek.length >= MAX_PER_WEEK) { earliest = Math.max(earliest, inWeek[inWeek.length - MAX_PER_WEEK] + 7 * DAY_MS); budgetReason = 'budget_week'; }\r\n    }\r\n    if (earliest - now > MAX_DEFER_MS) { skip(budgetReason + '_too_far'); continue; }\r\n    const at = nextWindow(r.tz, new Date(earliest));\r\n    const later = at.getTime() - now > 1000; // even a short wait is a wait (the demo clock makes a day 2 minutes)\r\n    out.push({ ...r, decision: later ? 'send_at' : 'send_now', send_at: later ? at.toISOString() : '',\r\n      reason: later ? (budgetReason || 'quiet_hours') : '', budget: { day: inDay.length, week: inWeek.length } });\r\n  }\r\n}\r\nreturn out.map(json => ({ json }));\r\n"
    }
   },
   {
-   "id": "n46-r7ziv8vl",
+   "id": "n46-1lxwl6zh",
    "name": "Send now?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -357,7 +357,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n45-54gdydw7",
+       "id": "n45-k1rkam3b",
        "leftValue": "={{ $json.decision }}",
        "rightValue": "send_now",
        "operator": {
@@ -373,7 +373,7 @@
    }
   },
   {
-   "id": "n47-0t454t14",
+   "id": "n47-eybegkae",
    "name": "Send (S5)",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,
@@ -395,7 +395,7 @@
    }
   },
   {
-   "id": "n48-nuk7gw3n",
+   "id": "n48-u2nd2vw0",
    "name": "Rejected",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -409,7 +409,7 @@
    }
   },
   {
-   "id": "n49-ksd4yeue",
+   "id": "n49-t7yeret3",
    "name": "Save rejection",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -576,7 +576,7 @@
    }
   },
   {
-   "id": "n4a-l8cmlw7w",
+   "id": "n4a-i218hsms",
    "name": "Answer",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -599,7 +599,7 @@
    }
   },
   {
-   "id": "n4b-5j4jw8w6",
+   "id": "n4b-xpsu67yp",
    "name": "Edited draft",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -612,7 +612,7 @@
    }
   },
   {
-   "id": "n4c-4lklj98k",
+   "id": "n4c-ilkjij0t",
    "name": "Save edit",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -779,7 +779,7 @@
    }
   },
   {
-   "id": "n4d-4y8ajwwb",
+   "id": "n4d-vz7r9rms",
    "name": "Find place",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -818,7 +818,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n4e-wehe9em3",
+   "id": "n4e-jf6cshuf",
    "name": "Welcome note prompt",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -832,7 +832,7 @@
    }
   },
   {
-   "id": "n4f-pfwxi9mc",
+   "id": "n4f-w4un42me",
    "name": "Gemini note",
    "type": "n8n-nodes-base.httpRequest",
    "typeVersion": 4.2,
@@ -864,7 +864,7 @@
    "waitBetweenTries": 4000
   },
   {
-   "id": "n4g-pbwej3gq",
+   "id": "n4g-acap0zyq",
    "name": "Pick note",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -878,7 +878,7 @@
    }
   },
   {
-   "id": "n4h-njvk3guk",
+   "id": "n4h-zlobxaar",
    "name": "Send note",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -902,7 +902,7 @@
    }
   },
   {
-   "id": "n4i-yagkf5ix",
+   "id": "n4i-1qykkpjp",
    "name": "Note place update",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -916,7 +916,7 @@
    }
   },
   {
-   "id": "n4j-sl01n8a6",
+   "id": "n4j-b2cr8hlj",
    "name": "Save chat id",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1488,7 +1488,7 @@
    }
   },
   {
-   "id": "n4k-4z5y4249",
+   "id": "n4k-nsr9xj1w",
    "name": "Note outbox row",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1502,7 +1502,7 @@
    }
   },
   {
-   "id": "n4l-jiyrf72e",
+   "id": "n4l-mf6bkdfp",
    "name": "Log note",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1667,7 +1667,7 @@
    }
   },
   {
-   "id": "n4m-365s7yr7",
+   "id": "n4m-jlyb24xp",
    "name": "Ask for number",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,
@@ -1711,7 +1711,7 @@
    }
   },
   {
-   "id": "n4n-f69kaa1c",
+   "id": "n4n-bj9bg7mt",
    "name": "All places",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -1741,7 +1741,7 @@
    }
   },
   {
-   "id": "n4o-6ulxqitj",
+   "id": "n4o-47jg9inr",
    "name": "Match phone",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -1754,7 +1754,7 @@
    }
   },
   {
-   "id": "n4q-zx33b3jl",
+   "id": "n4q-uiukzyln",
    "name": "Found room?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -1767,7 +1767,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n4p-3jh6zmiu",
+       "id": "n4p-4pabc56c",
        "leftValue": "={{ $json.matched }}",
        "rightValue": "",
        "operator": {
@@ -1784,7 +1784,7 @@
    }
   },
   {
-   "id": "n4r-mq1t0u6f",
+   "id": "n4r-t9hj55v4",
    "name": "No room found",
    "type": "n8n-nodes-base.telegram",
    "typeVersion": 1.2,

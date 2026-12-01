@@ -172,7 +172,9 @@ return [{ json: { ...base, history } }];`, P(0, 2), 'all'),
   codeNode('Decide 2', sub(code('s1_decide.js'), "const HARD_RULES_NODE = 'Hard rules';", "const HARD_RULES_NODE = 'Hard rules 2';"), P(9, 1)),
   ifNode('Brand ok 2?', '={{ $json.brand_check }}', OP.equals, P(10, 1), 'pass'),
   inline('Needs person row', `const j = $json; const m = j.message || {};
-return { json: { msg_id: [m.place_id, m.workflow, m.step, 'np'].join(':'), place_id: m.place_id, workflow: m.workflow, audience: j.audience,
+let npId = [m.place_id, m.workflow, m.step, 'np'].join(':');
+if (npId.length > 52) { let x = 2166136261; for (const ch of npId) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } npId = 'np_' + x.toString(36); } // Telegram button data is capped at 64 bytes
+return { json: { msg_id: npId, place_id: m.place_id, workflow: m.workflow, audience: j.audience,
   channel: 'email', draft: String(m.text || '').slice(0, 1000), brand_check: 'fail', status: 'needs_person',
   reason: (j.reasons || []).join('; ').slice(0, 500), payload_json: JSON.stringify({ place: j.place, audience: j.audience, type: j.type, message: m }) } };`, P(11, 2)),
   gsAppendAuto('Log needs person', 'outbox', P(12, 2)),

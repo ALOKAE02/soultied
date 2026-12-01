@@ -2,7 +2,7 @@
  "name": "W18 Watch-party bridge",
  "nodes": [
   {
-   "id": "n62-6q7624q0",
+   "id": "n62-fjtbfz71",
    "name": "Webhook",
    "type": "n8n-nodes-base.webhook",
    "typeVersion": 2.2,
@@ -25,10 +25,10 @@
      "name": "Soultied secret"
     }
    },
-   "webhookId": "n61-m7h9myfz"
+   "webhookId": "n61-mzm1gfmr"
   },
   {
-   "id": "n63-rs3zl0ot",
+   "id": "n63-yoz944sc",
    "name": "Bridge check",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -38,11 +38,11 @@
    ],
    "parameters": {
     "mode": "runOnceForEachItem",
-    "jsCode": "// W18 · node \"Bridge check\"  (Code node, Mode: Run Once for Each Item) — after the watch-party Webhook.\n// Input: the extension's watch_party_ended event (mocked in the demo until Soultied adds it):\n//   { party_id, ended_at, duration_min, has_shared_place, participants: [{ user_id | anon_id, has_account, name, email, consent_email, timezone, country }] }\n// Output: whether this pair qualifies, who we may email, and a stable key for the pair.\nconst b = $json.body || {};\nconst ps = Array.isArray(b.participants) ? b.participants : [];\nconst reasons = [];\nif ((Number(b.duration_min) || 0) < 20) reasons.push('shorter than 20 minutes, so a test rather than a movie night');\nif (ps.length !== 2) reasons.push('not exactly 2 people (group watch parties are skipped)');\nif (b.has_shared_place === true || String(b.has_shared_place).toLowerCase() === 'true') reasons.push('this pair already has a place');\nconst ids = ps.map(p => String(p.user_id || p.anon_id || '')).filter(Boolean).sort();\nif (ids.length !== ps.length) reasons.push('a participant has no id');\nconst pair_key = 'wp_' + ids.join('_').replace(/[^A-Za-z0-9_]/g, '').slice(0, 56);\n// only signed-up people who said yes to email; anonymous extension users only ever see the in-extension card\nconst reachable = ps.filter(p => p.has_account && p.email && (p.consent_email === true || String(p.consent_email).toLowerCase() === 'true'));\nreturn {\n  json: {\n    eligible: reasons.length === 0, reasons, pair_key, party_id: String(b.party_id || ''),\n    in_extension_card: reasons.length === 0, // shown to both at the end of the movie, once the product adds the card\n    reachable, email_candidates: reachable.length,\n  },\n};\n"
+    "jsCode": "// W18 · node \"Bridge check\"  (Code node, Mode: Run Once for Each Item) — after the watch-party Webhook.\r\n// Input: the extension's watch_party_ended event (mocked in the demo until Soultied adds it):\r\n//   { party_id, ended_at, duration_min, has_shared_place, participants: [{ user_id | anon_id, has_account, name, email, consent_email, timezone, country }] }\r\n// Output: whether this pair qualifies, who we may email, and a stable key for the pair.\r\nconst b = $json.body || {};\r\nconst ps = Array.isArray(b.participants) ? b.participants : [];\r\nconst reasons = [];\r\nif ((Number(b.duration_min) || 0) < 20) reasons.push('shorter than 20 minutes, so a test rather than a movie night');\r\nif (ps.length !== 2) reasons.push('not exactly 2 people (group watch parties are skipped)');\r\nif (b.has_shared_place === true || String(b.has_shared_place).toLowerCase() === 'true') reasons.push('this pair already has a place');\r\nconst ids = ps.map(p => String(p.user_id || p.anon_id || '')).filter(Boolean).sort();\r\nif (ids.length !== ps.length) reasons.push('a participant has no id');\r\n// a short, stable key for the pair (Telegram button data and msg_ids must stay under 64 bytes)\r\nlet hsh = 2166136261; for (const ch of ids.join('|')) { hsh ^= ch.charCodeAt(0); hsh = Math.imul(hsh, 16777619) >>> 0; }\r\nconst pair_key = 'wp_' + hsh.toString(36);\r\n// only signed-up people who said yes to email; anonymous extension users only ever see the in-extension card\r\nconst reachable = ps.filter(p => p.has_account && p.email && (p.consent_email === true || String(p.consent_email).toLowerCase() === 'true'));\r\nreturn {\r\n  json: {\r\n    eligible: reasons.length === 0, reasons, pair_key, party_id: String(b.party_id || ''),\r\n    in_extension_card: reasons.length === 0, // shown to both at the end of the movie, once the product adds the card\r\n    reachable, email_candidates: reachable.length,\r\n  },\r\n};\r\n"
    }
   },
   {
-   "id": "n64-hk7pfy5w",
+   "id": "n64-10k3d1ne",
    "name": "Respond",
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.5,
@@ -59,7 +59,7 @@
    }
   },
   {
-   "id": "n66-bhfvco0p",
+   "id": "n66-4nnkhbdi",
    "name": "Eligible?",
    "type": "n8n-nodes-base.if",
    "typeVersion": 2.2,
@@ -72,7 +72,7 @@
      "options": "__IFOPTS__",
      "conditions": [
       {
-       "id": "n65-8gxg0zrs",
+       "id": "n65-7j2js9fr",
        "leftValue": "={{ $json.eligible }}",
        "rightValue": "",
        "operator": {
@@ -89,7 +89,7 @@
    }
   },
   {
-   "id": "n67-ebio5khe",
+   "id": "n67-o2699dma",
    "name": "Past bridge sends",
    "type": "n8n-nodes-base.googleSheets",
    "typeVersion": 4.7,
@@ -128,7 +128,7 @@
    "alwaysOutputData": true
   },
   {
-   "id": "n68-csihmrah",
+   "id": "n68-f8q0nw12",
    "name": "Bridge message",
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -137,11 +137,11 @@
     0
    ],
    "parameters": {
-    "jsCode": "// W18 · node \"Bridge message\"  (Code node, Mode: Run Once for All Items) — after \"Past bridge sends\" (outbox rows for this pair).\n// Applies the pacing rules (once per pair a week; the gift once per pair, ever), then builds one Deliver item.\n// The copy names no one and says nothing about what they watched: two people watching together is not proof they're a couple.\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\n// ----\nconst c = $('Bridge check').first().json;\nconst DAY = 864e5 / Number(ENV.CLOCK_SPEED || 1);\nconst rows = $input.all().map(i => i.json).filter(r => r.msg_id);\nconst bridgeSends = rows.filter(r => r.workflow === 'W18' && /^sent/.test(String(r.status)) && r.sent_at);\nif (bridgeSends.some(r => Date.now() - Date.parse(r.sent_at) < 7 * DAY)) return []; // already prompted this week\nif (!c.reachable.length) return []; // nobody we may email: the in-extension card is the only touch\nconst giftOpen = bridgeSends.length === 0; // the 48-hour gift is offered to a pair once, ever\nconst [a, b] = c.reachable;\nconst link = `${ENV.SITE_URL}/?src=extension_bridge&ref=${encodeURIComponent(c.pair_key)}`;\nconst text = `That was a good movie night. Want a place to keep doing this together?\n\nA little room of your own: a letter to open each day, games for two, and every movie night on the same couch.${giftOpen ? `\n\nBuild it together: if you're both in within 2 days, you get 2 weeks of Plus.` : ''}`;\nconst place = {\n  place_id: c.pair_key, status: b ? 'seated' : 'created', source: 'extension_bridge', offer_flags: '{}', nudges_sent: 0,\n  builder_name: a.name || '', builder_email: a.email, builder_tz: a.timezone || 'Asia/Kolkata', consent_email: true,\n  ...(b ? { partner_name: b.name || '', partner_email: b.email, partner_tz: b.timezone || 'Asia/Kolkata', partner_consent_email: true } : {}),\n};\nreturn [{\n  json: {\n    place, audience: b ? 'both' : 'builder', type: 'bridge',\n    history: rows.map(r => ({ audience: r.audience, status: r.status, sent_at: r.sent_at })),\n    message: { place_id: c.pair_key, workflow: 'W18', step: 'bridge_' + (c.party_id || 'x').slice(0, 20), subject: 'Keep this room for the two of you?', text, link, channel: 'email' },\n  },\n}];\n"
+    "jsCode": "// W18 · node \"Bridge message\"  (Code node, Mode: Run Once for All Items) — after \"Past bridge sends\" (outbox rows for this pair).\r\n// Applies the pacing rules (once per pair a week; the gift once per pair, ever), then builds one Deliver item.\r\n// The copy names no one and says nothing about what they watched: two people watching together is not proof they're a couple.\r\n// ---- settings (n8n Cloud blocks $env). Edit the values here, or create n8n Variables with the same\r\n// names (Overview → Variables, if your plan has it) and they win over these. Keep this block identical in every node.\r\nconst ENV = { DRY_RUN: 'true', DRY_RUN_EMAIL: 'true', TEST_INBOX: 'you@example.com', CLOCK_SPEED: '720', QUIET_HOURS_OFF: 'true',\r\n  SITE_URL: 'https://alokae02.github.io/soultied', RESEND_FROM: 'Soultied <onboarding@resend.dev>', TELEGRAM_APPROVERS: '' };\r\nfor (const k of Object.keys(ENV)) { try { const v = $vars[k]; if (v !== undefined && v !== null && v !== '') ENV[k] = String(v); } catch { /* no Variables */ } }\r\n// ----\r\nconst c = $('Bridge check').first().json;\r\nconst DAY = 864e5 / Number(ENV.CLOCK_SPEED || 1);\r\nconst rows = $input.all().map(i => i.json).filter(r => r.msg_id);\r\nconst bridgeSends = rows.filter(r => r.workflow === 'W18' && /^sent/.test(String(r.status)) && r.sent_at);\r\nif (bridgeSends.some(r => Date.now() - Date.parse(r.sent_at) < 7 * DAY)) return []; // already prompted this week\r\nif (!c.reachable.length) return []; // nobody we may email: the in-extension card is the only touch\r\nconst giftOpen = bridgeSends.length === 0; // the 48-hour gift is offered to a pair once, ever\r\nconst [a, b] = c.reachable;\r\nconst link = `${ENV.SITE_URL}/?src=extension_bridge&ref=${encodeURIComponent(c.pair_key)}`;\r\nconst text = `That was a good movie night. Want a place to keep doing this together?\r\n\r\nA little room of your own: a letter to open each day, games for two, and every movie night on the same couch.${giftOpen ? `\r\n\r\nBuild it together: if you're both in within 2 days, you get 2 weeks of Plus.` : ''}`;\r\nconst place = {\r\n  place_id: c.pair_key, status: b ? 'seated' : 'created', source: 'extension_bridge', offer_flags: '{}', nudges_sent: 0,\r\n  builder_name: a.name || '', builder_email: a.email, builder_tz: a.timezone || 'Asia/Kolkata', consent_email: true,\r\n  ...(b ? { partner_name: b.name || '', partner_email: b.email, partner_tz: b.timezone || 'Asia/Kolkata', partner_consent_email: true } : {}),\r\n};\r\nreturn [{\r\n  json: {\r\n    place, audience: b ? 'both' : 'builder', type: 'bridge',\r\n    history: rows.map(r => ({ audience: r.audience, status: r.status, sent_at: r.sent_at })),\r\n    message: { place_id: c.pair_key, workflow: 'W18', step: 'bridge', subject: 'Keep this room for the two of you?', text, link, channel: 'email' },\r\n  },\r\n}];\r\n"
    }
   },
   {
-   "id": "n69-3yaimbi3",
+   "id": "n69-fa28kq6s",
    "name": "Deliver",
    "type": "n8n-nodes-base.executeWorkflow",
    "typeVersion": 1.1,

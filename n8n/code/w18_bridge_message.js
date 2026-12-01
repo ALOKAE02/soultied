@@ -30,6 +30,6 @@ return [{
   json: {
     place, audience: b ? 'both' : 'builder', type: 'bridge',
     history: rows.map(r => ({ audience: r.audience, status: r.status, sent_at: r.sent_at })),
-    message: { place_id: c.pair_key, workflow: 'W18', step: 'bridge_' + (c.party_id || 'x').slice(0, 20), subject: 'Keep this room for the two of you?', text, link, channel: 'email' },
+    message: { place_id: c.pair_key, workflow: 'W18', step: 'bridge', subject: 'Keep this room for the two of you?', text, link, channel: 'email' },
   },
 }];
